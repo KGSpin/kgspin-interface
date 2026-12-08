@@ -1,0 +1,58 @@
+# Valid lens fixture — AI / data-center supply-chain world.
+# Exercises: boolean composition, glob match, attribute filter,
+# variable-length traversal, fixed-length + bidirectional hops,
+# result limit, cycle guard. Domain vocabulary lives HERE, not in the
+# contract models.
+join_spec_version: "1.0"
+name: ai-datacenter-supply-chain
+seed_retrieval:
+  entity_type: company
+  predicate:
+    op: and
+    operands:
+      - op: compare
+        field: sector
+        operator: in
+        value: ["ai_infrastructure", "semiconductors", "data_center"]
+      - op: match
+        field: product_line
+        mode: glob
+        pattern: "*GPU*"
+      - op: not
+        operand:
+          op: compare
+          field: status
+          operator: eq
+          value: "delisted"
+  limit: 250
+  guards:
+    max_results: 250
+structural_join:
+  paths:
+    - name: upstream-suppliers
+      hops:
+        - edge_type: supplies
+          direction: inbound
+          min_hops: 1
+          max_hops: 3
+    - name: strategic-partners
+      hops:
+        - edge_type: partners_with
+          direction: either
+          min_hops: 1
+          max_hops: 1
+        - edge_type: co_locates_with
+          direction: outbound
+          min_hops: 1
+          max_hops: 1
+      target_guard:
+        op: compare
+        field: region
+        operator: eq
+        value: "us-east"
+  guards:
+    max_results: 5000
+    max_path_length: 4
+    cycle_handling: dedup_nodes
+    vendor_attributes:
+      neo4j_hint: "USING INDEX"

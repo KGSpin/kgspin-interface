@@ -1,0 +1,11 @@
+{
+  "chunking_max_chars": 40000,
+  "chunking_method": "macro_chunk",
+  "chunking_overlap": 0.15,
+  "extraction_max_workers": 1,
+  "fan_out_sentence_size_estimate": null,
+  "fan_out_window_tokens": null,
+  "heuristic_distance_max_chars": 1500,
+  "model_pins": [],
+  "nli_max_candidates_per_sentence": 64
+}

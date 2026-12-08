@@ -1,0 +1,7 @@
+# MALFORMED — structural_join.paths is empty (min_length=1 violated).
+join_spec_version: "1.0"
+name: empty-paths
+seed_retrieval:
+  entity_type: company
+structural_join:
+  paths: []

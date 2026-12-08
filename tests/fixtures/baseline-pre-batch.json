@@ -1,0 +1,84 @@
+{
+  "detail": {
+    "assertions": null,
+    "confidence": 0.91,
+    "document_time": "2026-02-14",
+    "event_time": "2019-04-01",
+    "ingestion_time": "2026-08-01T09:00:00+00:00",
+    "object_id": "e2",
+    "predicate": "acquired",
+    "provenance": {
+      "document_time": "2026-02-14",
+      "event_time": "2019-04-01",
+      "ingestion_time": "2026-08-01T09:00:00+00:00",
+      "source_doc_id": "doc-1",
+      "source_sentence": "Acme acquired Beta in April 2019.",
+      "source_span": {
+        "char_end": 42,
+        "char_start": 10
+      },
+      "status": "active",
+      "superseded_by": null,
+      "valid_from": "2019-04-01",
+      "valid_to": null
+    },
+    "rel_id": "r1",
+    "rule_provenance": null,
+    "status": "active",
+    "subject_id": "e1",
+    "superseded_by": null,
+    "trusted": true,
+    "valid_from": "2019-04-01",
+    "valid_to": null
+  },
+  "graph": {
+    "entities": [
+      {
+        "alias_entries": [],
+        "aliases": [],
+        "authority": null,
+        "binding_state": null,
+        "corroboration_status": null,
+        "doc_count": null,
+        "document_time": "2026-02-14",
+        "entity_id": "e1",
+        "entity_type": "company",
+        "event_time": "2019-04-01",
+        "extraction_method": null,
+        "identity_status": null,
+        "ingestion_time": "2026-08-01T09:00:00+00:00",
+        "local_id": null,
+        "master_type": "organization",
+        "mention_count": null,
+        "metadata": {
+          "legacy_bag": "untouched"
+        },
+        "name": "Acme",
+        "rule_provenance": null,
+        "source_doc_ids": null,
+        "status": "active",
+        "superseded_by": null,
+        "trusted": true,
+        "valid_from": "2019-04-01",
+        "valid_to": null
+      }
+    ],
+    "relationships": [
+      {
+        "document_time": "2026-02-14",
+        "event_time": "2019-04-01",
+        "ingestion_time": "2026-08-01T09:00:00+00:00",
+        "object_id": "e2",
+        "predicate": "acquired",
+        "rel_id": "r1",
+        "source_doc_id": "doc-1",
+        "status": "active",
+        "subject_id": "e1",
+        "superseded_by": null,
+        "trusted": true,
+        "valid_from": "2019-04-01",
+        "valid_to": null
+      }
+    ]
+  }
+}

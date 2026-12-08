@@ -1,0 +1,14 @@
+# MALFORMED — predicate uses an unknown `op` discriminator. The
+# discriminated union rejects it (not a silently-ignored field).
+join_spec_version: "1.0"
+name: bad-predicate-op
+seed_retrieval:
+  entity_type: company
+  predicate:
+    op: regex          # not a valid op — ReDoS-prone regex is NOT in the contract
+    field: name
+    pattern: ".*evil.*"
+structural_join:
+  paths:
+    - hops:
+        - edge_type: supplies

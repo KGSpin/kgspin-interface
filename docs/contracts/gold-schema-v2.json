@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kgspin-interface:contracts:gold-schema-v2",
+  "title": "KGSpin gold file (gold_schema 1 | 2)",
+  "description": "A gold file is a top-level array of schema-1 facts, or an object carrying its facts under exactly one of `facts` / `relationship_facts`, with an optional top-level `gold_schema` (absent or null means 1) and `self_reference_tokens`. Every other top-level key is provenance. A schema-1 fact carries its members only as strings (`subject`/`object` or `subject_text`/`object_text`). A schema-2 fact KEEPS those strings and adds the authority: `subject_member` / `object_member` (typed objects) and the stored display form `compact` = [subject compact, predicate, object compact], where a member's compact is [\"SELF_REF\", surface] for a self-reference and [type or \"?\", surface] otherwise. JSON Schema cannot express that `compact` agrees with the members; the Python reader (kgspin_interface.gold.read_gold) enforces it. See gold-schema-v2.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/goldArraySchema1" },
+    { "$ref": "#/$defs/goldObject" }
+  ],
+  "$defs": {
+    "goldArraySchema1": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/factSchema1" }
+    },
+    "goldObject": {
+      "type": "object",
+      "properties": {
+        "gold_schema": { "enum": [1, 2, null] },
+        "self_reference_tokens": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "facts": { "type": "array" },
+        "relationship_facts": { "type": "array" }
+      },
+      "oneOf": [
+        { "required": ["facts"], "not": { "required": ["relationship_facts"] } },
+        { "required": ["relationship_facts"], "not": { "required": ["facts"] } }
+      ],
+      "if": {
+        "properties": { "gold_schema": { "const": 2 } },
+        "required": ["gold_schema"]
+      },
+      "then": {
+        "properties": {
+          "facts": { "items": { "$ref": "#/$defs/factSchema2" } },
+          "relationship_facts": { "items": { "$ref": "#/$defs/factSchema2" } }
+        }
+      },
+      "else": {
+        "properties": {
+          "facts": { "items": { "$ref": "#/$defs/factSchema1" } },
+          "relationship_facts": { "items": { "$ref": "#/$defs/factSchema1" } }
+        }
+      }
+    },
+    "factCommon": {
+      "type": "object",
+      "required": ["predicate", "evidence"],
+      "anyOf": [
+        { "required": ["fact_id"] },
+        { "required": ["gold_id"] }
+      ],
+      "properties": {
+        "doc_id": { "type": ["string", "null"] },
+        "subject": { "type": "string", "minLength": 1 },
+        "object": { "type": "string", "minLength": 1 },
+        "predicate": { "type": "string", "minLength": 1 },
+        "evidence": { "type": "string" },
+        "fact_id": { "type": ["string", "null"] },
+        "gold_id": { "type": ["string", "null"] },
+        "importance": {},
+        "admissible": { "type": ["boolean", "null"] },
+        "adjudication": {}
+      },
+      "additionalProperties": true
+    },
+    "memberStrings": {
+      "description": "Each side's text sits under exactly one of subject / subject_text (object / object_text). Both schemas carry it.",
+      "properties": {
+        "subject_text": { "type": "string", "minLength": 1 },
+        "object_text": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "oneOf": [
+            { "required": ["subject"], "not": { "required": ["subject_text"] } },
+            { "required": ["subject_text"], "not": { "required": ["subject"] } }
+          ]
+        },
+        {
+          "oneOf": [
+            { "required": ["object"], "not": { "required": ["object_text"] } },
+            { "required": ["object_text"], "not": { "required": ["object"] } }
+          ]
+        }
+      ]
+    },
+    "factSchema1": {
+      "allOf": [
+        { "$ref": "#/$defs/factCommon" },
+        { "$ref": "#/$defs/memberStrings" },
+        {
+          "not": {
+            "anyOf": [
+              { "required": ["subject_member"] },
+              { "required": ["object_member"] },
+              { "required": ["compact"] }
+            ]
+          }
+        }
+      ]
+    },
+    "factSchema2": {
+      "allOf": [
+        { "$ref": "#/$defs/factCommon" },
+        { "$ref": "#/$defs/memberStrings" },
+        {
+          "required": ["subject_member", "object_member", "compact"],
+          "properties": {
+            "subject_member": { "$ref": "#/$defs/member" },
+            "object_member": { "$ref": "#/$defs/member" },
+            "compact": {
+              "type": "array",
+              "prefixItems": [
+                { "$ref": "#/$defs/compactMember" },
+                { "type": "string", "minLength": 1 },
+                { "$ref": "#/$defs/compactMember" }
+              ],
+              "items": false,
+              "minItems": 3
+            }
+          }
+        }
+      ]
+    },
+    "compactMember": {
+      "description": "[\"SELF_REF\", surface] for a self-reference; [type or \"?\", surface] otherwise.",
+      "type": "array",
+      "prefixItems": [
+        { "type": "string", "minLength": 1 },
+        { "type": "string", "minLength": 1 }
+      ],
+      "items": false,
+      "minItems": 2
+    },
+    "member": {
+      "oneOf": [
+        { "$ref": "#/$defs/typedMember" },
+        { "$ref": "#/$defs/selfRefMember" }
+      ]
+    },
+    "typedMember": {
+      "type": "object",
+      "required": ["surface", "type"],
+      "properties": {
+        "surface": { "type": "string", "minLength": 1 },
+        "type": { "type": ["string", "null"] },
+        "self_ref": { "const": false }
+      },
+      "additionalProperties": false
+    },
+    "selfRefMember": {
+      "description": "A self-reference token as printed in the evidence sentence. The generator writes type \"SELF_REF\"; `resolved` names the entity it denotes when the document's main entity is known, else null.",
+      "type": "object",
+      "required": ["surface", "self_ref", "resolved"],
+      "properties": {
+        "surface": { "type": "string", "minLength": 1 },
+        "type": { "type": ["string", "null"] },
+        "self_ref": { "const": true },
+        "resolved": { "type": ["string", "null"] }
+      },
+      "additionalProperties": false
+    }
+  }
+}

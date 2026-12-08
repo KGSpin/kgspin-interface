@@ -1,0 +1,32 @@
+# Valid lens fixture — healthcare referral world.
+# Deliberately a simpler shape than the AI/data-center lens: a single
+# scalar seed filter (no boolean composition, no glob), one
+# variable-length directed path with a target guard, and a
+# reject-cycles guard. Proves the contract is domain-agnostic — the same
+# models carry an entirely different vocabulary with no code changes.
+join_spec_version: "1.0"
+name: healthcare-referral-network
+seed_retrieval:
+  entity_type: provider
+  predicate:
+    op: compare
+    field: specialty
+    operator: eq
+    value: cardiology
+  limit: 25
+structural_join:
+  paths:
+    - name: referral-chain
+      hops:
+        - edge_type: refers_to
+          direction: outbound
+          min_hops: 1
+          max_hops: 4
+      target_guard:
+        op: compare
+        field: accepting_patients
+        operator: eq
+        value: true
+  guards:
+    max_results: 500
+    cycle_handling: reject_cycles

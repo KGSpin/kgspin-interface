@@ -1,0 +1,230 @@
+{
+  "digest": "80987891520956a1ee5776d5f827660ddf3f09b8c408bf14976116bde59dc67a",
+  "field_sets": {
+    "AffectedDocument": {
+      "fields": [
+        "action",
+        "change_ids",
+        "doc_id",
+        "extracted_with"
+      ],
+      "literals": {
+        "action": [
+          "re_extract",
+          "re_resolve"
+        ]
+      }
+    },
+    "ExtractDocument": {
+      "fields": [
+        "master_version"
+      ]
+    },
+    "ExtractionProvenance": {
+      "fields": [
+        "master_version"
+      ]
+    },
+    "LinkDecision": {
+      "fields": [
+        "resolved_with"
+      ]
+    },
+    "MasterAliasChange": {
+      "fields": [
+        "alias_kind_after",
+        "alias_kind_before",
+        "change",
+        "change_id",
+        "master_id",
+        "merged_into",
+        "source",
+        "surface"
+      ],
+      "id_excluded": [
+        "change_id"
+      ],
+      "literals": {
+        "change": [
+          "alias_added",
+          "alias_dropped",
+          "alias_kind_changed",
+          "alias_stoplisted",
+          "alias_unstoplisted",
+          "masters_merged"
+        ]
+      }
+    },
+    "MasterBinding": {
+      "fields": [
+        "master_version"
+      ]
+    },
+    "MasterCurrentPointer": {
+      "fields": [
+        "domain",
+        "receipt_id",
+        "snapshot_id"
+      ]
+    },
+    "MasterDiff": {
+      "fields": [
+        "changes",
+        "diff_id",
+        "domain",
+        "format_version",
+        "from_snapshot",
+        "to_snapshot"
+      ],
+      "id_excluded": [
+        "diff_id"
+      ]
+    },
+    "MasterDiffImpact": {
+      "fields": [
+        "diff_id",
+        "documents",
+        "documents_scanned",
+        "documents_without_master_version",
+        "format_version"
+      ]
+    },
+    "MasterSetRef": {
+      "fields": [
+        "name",
+        "sources"
+      ]
+    },
+    "MasterSnapshot": {
+      "fields": [
+        "content_hash",
+        "domain",
+        "edit_log_head",
+        "edit_log_position",
+        "format_version",
+        "parent_snapshot",
+        "rule_version",
+        "sets",
+        "snapshot_id",
+        "sources",
+        "stoplist_hash"
+      ],
+      "id_excluded": [
+        "sets",
+        "snapshot_id"
+      ]
+    },
+    "MasterSourceProgram": {
+      "fields": [
+        "code_sha",
+        "name"
+      ]
+    },
+    "MasterSourceRef": {
+      "fields": [
+        "entity_count",
+        "export_hash",
+        "kind",
+        "name",
+        "program"
+      ],
+      "id_excluded": [
+        "program"
+      ]
+    },
+    "PromotionApproval": {
+      "fields": [
+        "approver_role",
+        "recorded_at",
+        "recorded_by",
+        "ruling_ref",
+        "scope",
+        "session_id",
+        "words"
+      ]
+    },
+    "PromotionFloorRow": {
+      "fields": [
+        "candidate",
+        "confirmed_contexts",
+        "familywise_alpha",
+        "fired_documents",
+        "m",
+        "method",
+        "per_candidate_confidence",
+        "threshold",
+        "upper_bound",
+        "verdict"
+      ],
+      "literals": {
+        "method": [
+          "clopper_pearson_one_sided"
+        ],
+        "verdict": [
+          "inconclusive",
+          "pass"
+        ]
+      }
+    },
+    "PromotionReadoutRef": {
+      "fields": [
+        "path",
+        "sha256"
+      ]
+    },
+    "PromotionReceipt": {
+      "fields": [
+        "approval",
+        "baseline_master_version",
+        "current_before",
+        "discovery_doc_ids",
+        "domain",
+        "escalations",
+        "floor",
+        "format_version",
+        "measurement_doc_ids",
+        "outcome",
+        "overlap_check",
+        "parent_snapshot",
+        "power",
+        "readout_ref",
+        "recall_cost_edges_removed",
+        "receipt_id",
+        "refusal_reason",
+        "round_master_version",
+        "round_triple",
+        "rule_version",
+        "sample",
+        "snapshot_id"
+      ],
+      "id_excluded": [
+        "receipt_id"
+      ],
+      "literals": {
+        "outcome": [
+          "promoted",
+          "refused"
+        ],
+        "overlap_check": [
+          "FAIL",
+          "PASS"
+        ],
+        "power": [
+          "descriptive",
+          "powered"
+        ],
+        "sample": [
+          "in_sample",
+          "out_of_sample"
+        ]
+      }
+    },
+    "RunHeader": {
+      "fields": [
+        "master_version"
+      ]
+    }
+  },
+  "interface_version": "0.55.1",
+  "source": "origin/main 4fb361a src/kgspin_interface/schemas/master-contract-v1.json field_sets"
+}

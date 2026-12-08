@@ -1,0 +1,602 @@
+{
+  "$defs": {
+    "AndPredicate": {
+      "additionalProperties": false,
+      "description": "Logical AND over one or more sub-predicates.",
+      "properties": {
+        "op": {
+          "const": "and",
+          "default": "and",
+          "title": "Op",
+          "type": "string"
+        },
+        "operands": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "and": "#/$defs/AndPredicate",
+                "compare": "#/$defs/ComparisonPredicate",
+                "match": "#/$defs/MatchPredicate",
+                "not": "#/$defs/NotPredicate",
+                "or": "#/$defs/OrPredicate"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ComparisonPredicate"
+              },
+              {
+                "$ref": "#/$defs/MatchPredicate"
+              },
+              {
+                "$ref": "#/$defs/AndPredicate"
+              },
+              {
+                "$ref": "#/$defs/OrPredicate"
+              },
+              {
+                "$ref": "#/$defs/NotPredicate"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Operands",
+          "type": "array"
+        }
+      },
+      "required": [
+        "operands"
+      ],
+      "title": "AndPredicate",
+      "type": "object"
+    },
+    "ComparisonOperator": {
+      "description": "Scalar comparison operators for a :class:`ComparisonPredicate`.",
+      "enum": [
+        "eq",
+        "neq",
+        "lt",
+        "lte",
+        "gt",
+        "gte",
+        "in",
+        "not_in"
+      ],
+      "title": "ComparisonOperator",
+      "type": "string"
+    },
+    "ComparisonPredicate": {
+      "additionalProperties": false,
+      "description": "Compare an attribute ``field`` against a scalar (or a list, for\n``in``/``not_in``).",
+      "properties": {
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "op": {
+          "const": "compare",
+          "default": "compare",
+          "title": "Op",
+          "type": "string"
+        },
+        "operator": {
+          "$ref": "#/$defs/ComparisonOperator"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  }
+                ]
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "operator",
+        "value"
+      ],
+      "title": "ComparisonPredicate",
+      "type": "object"
+    },
+    "CycleHandling": {
+      "description": "How a traversal should treat cycles in the structural join.",
+      "enum": [
+        "allow",
+        "dedup_nodes",
+        "reject_cycles"
+      ],
+      "title": "CycleHandling",
+      "type": "string"
+    },
+    "Guards": {
+      "additionalProperties": false,
+      "description": "Bounded-execution guards, shared by both blocks.\n\nKnown guard keys are strict (``extra=\"forbid\"``). Forward-compatible\nadditions live in the explicitly partitioned dicts:\n\n* :attr:`extensions` \u2014 additive guard keys not yet promoted to a\n  first-class field; the protocol for\n  \"unknown guard key is rejected *unless* it follows the explicit\n  extensions protocol\".\n* :attr:`vendor_attributes` \u2014 backend-vendor-specific hints a\n  particular adapter may honor and others ignore.\n\nA bare unknown key (e.g. ``fancy_guard: true``) is rejected; the\nsame key under ``extensions:`` is accepted. That is the\nstrict-by-default / forward-compat contract.",
+      "properties": {
+        "cycle_handling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CycleHandling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "extensions": {
+          "additionalProperties": true,
+          "title": "Extensions",
+          "type": "object"
+        },
+        "max_path_length": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Path Length"
+        },
+        "max_results": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Results"
+        },
+        "timeout_ms": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timeout Ms"
+        },
+        "vendor_attributes": {
+          "additionalProperties": true,
+          "title": "Vendor Attributes",
+          "type": "object"
+        }
+      },
+      "title": "Guards",
+      "type": "object"
+    },
+    "Hop": {
+      "additionalProperties": false,
+      "description": "One hop in a path.\n\n``edge_type`` is a free, domain-supplied label (no contract-level\nvocabulary). A hop is *fixed-length* when ``min_hops == max_hops``,\nand *variable-length* when ``max_hops`` differs from ``min_hops`` or\nis ``None`` (unbounded). ``min_hops`` of 0 expresses an optional hop.",
+      "properties": {
+        "direction": {
+          "$ref": "#/$defs/HopDirection",
+          "default": "outbound"
+        },
+        "edge_type": {
+          "minLength": 1,
+          "title": "Edge Type",
+          "type": "string"
+        },
+        "max_hops": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": 1,
+          "title": "Max Hops"
+        },
+        "min_hops": {
+          "default": 1,
+          "minimum": 0,
+          "title": "Min Hops",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "edge_type"
+      ],
+      "title": "Hop",
+      "type": "object"
+    },
+    "HopDirection": {
+      "description": "Direction of a single hop relative to the source node.",
+      "enum": [
+        "outbound",
+        "inbound",
+        "either"
+      ],
+      "title": "HopDirection",
+      "type": "string"
+    },
+    "MatchMode": {
+      "description": "Restricted, ReDoS-safe string-match modes.\n\nThere is deliberately **no** open-ended regex mode \u2014 a lens cannot\nsmuggle a catastrophic-backtracking pattern through the contract.\nBackends implement these as ``LIKE``/glob/`startswith`, all linear.",
+      "enum": [
+        "exact",
+        "prefix",
+        "suffix",
+        "contains",
+        "glob"
+      ],
+      "title": "MatchMode",
+      "type": "string"
+    },
+    "MatchPredicate": {
+      "additionalProperties": false,
+      "description": "Restricted string match on an attribute ``field``.",
+      "properties": {
+        "field": {
+          "minLength": 1,
+          "title": "Field",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/MatchMode"
+        },
+        "op": {
+          "const": "match",
+          "default": "match",
+          "title": "Op",
+          "type": "string"
+        },
+        "pattern": {
+          "minLength": 1,
+          "title": "Pattern",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "mode",
+        "pattern"
+      ],
+      "title": "MatchPredicate",
+      "type": "object"
+    },
+    "NotPredicate": {
+      "additionalProperties": false,
+      "description": "Logical negation of a single sub-predicate.",
+      "properties": {
+        "op": {
+          "const": "not",
+          "default": "not",
+          "title": "Op",
+          "type": "string"
+        },
+        "operand": {
+          "discriminator": {
+            "mapping": {
+              "and": "#/$defs/AndPredicate",
+              "compare": "#/$defs/ComparisonPredicate",
+              "match": "#/$defs/MatchPredicate",
+              "not": "#/$defs/NotPredicate",
+              "or": "#/$defs/OrPredicate"
+            },
+            "propertyName": "op"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ComparisonPredicate"
+            },
+            {
+              "$ref": "#/$defs/MatchPredicate"
+            },
+            {
+              "$ref": "#/$defs/AndPredicate"
+            },
+            {
+              "$ref": "#/$defs/OrPredicate"
+            },
+            {
+              "$ref": "#/$defs/NotPredicate"
+            }
+          ],
+          "title": "Operand"
+        }
+      },
+      "required": [
+        "operand"
+      ],
+      "title": "NotPredicate",
+      "type": "object"
+    },
+    "OrPredicate": {
+      "additionalProperties": false,
+      "description": "Logical OR over one or more sub-predicates.",
+      "properties": {
+        "op": {
+          "const": "or",
+          "default": "or",
+          "title": "Op",
+          "type": "string"
+        },
+        "operands": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "and": "#/$defs/AndPredicate",
+                "compare": "#/$defs/ComparisonPredicate",
+                "match": "#/$defs/MatchPredicate",
+                "not": "#/$defs/NotPredicate",
+                "or": "#/$defs/OrPredicate"
+              },
+              "propertyName": "op"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/ComparisonPredicate"
+              },
+              {
+                "$ref": "#/$defs/MatchPredicate"
+              },
+              {
+                "$ref": "#/$defs/AndPredicate"
+              },
+              {
+                "$ref": "#/$defs/OrPredicate"
+              },
+              {
+                "$ref": "#/$defs/NotPredicate"
+              }
+            ]
+          },
+          "minItems": 1,
+          "title": "Operands",
+          "type": "array"
+        }
+      },
+      "required": [
+        "operands"
+      ],
+      "title": "OrPredicate",
+      "type": "object"
+    },
+    "PathDefinition": {
+      "additionalProperties": false,
+      "description": "An ordered sequence of hops, optionally filtered at the target.",
+      "properties": {
+        "hops": {
+          "items": {
+            "$ref": "#/$defs/Hop"
+          },
+          "minItems": 1,
+          "title": "Hops",
+          "type": "array"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Name"
+        },
+        "target_guard": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "and": "#/$defs/AndPredicate",
+                  "compare": "#/$defs/ComparisonPredicate",
+                  "match": "#/$defs/MatchPredicate",
+                  "not": "#/$defs/NotPredicate",
+                  "or": "#/$defs/OrPredicate"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ComparisonPredicate"
+                },
+                {
+                  "$ref": "#/$defs/MatchPredicate"
+                },
+                {
+                  "$ref": "#/$defs/AndPredicate"
+                },
+                {
+                  "$ref": "#/$defs/OrPredicate"
+                },
+                {
+                  "$ref": "#/$defs/NotPredicate"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Guard"
+        }
+      },
+      "required": [
+        "hops"
+      ],
+      "title": "PathDefinition",
+      "type": "object"
+    },
+    "SeedRetrieval": {
+      "additionalProperties": false,
+      "description": "How to find the starting set of nodes for the join.\n\n``entity_type`` is an optional, domain-supplied node-type label.\n``predicate`` is an optional typed filter AST. ``limit`` caps the\nseed set.",
+      "properties": {
+        "entity_type": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Entity Type"
+        },
+        "guards": {
+          "$ref": "#/$defs/Guards"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Limit"
+        },
+        "predicate": {
+          "anyOf": [
+            {
+              "discriminator": {
+                "mapping": {
+                  "and": "#/$defs/AndPredicate",
+                  "compare": "#/$defs/ComparisonPredicate",
+                  "match": "#/$defs/MatchPredicate",
+                  "not": "#/$defs/NotPredicate",
+                  "or": "#/$defs/OrPredicate"
+                },
+                "propertyName": "op"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/ComparisonPredicate"
+                },
+                {
+                  "$ref": "#/$defs/MatchPredicate"
+                },
+                {
+                  "$ref": "#/$defs/AndPredicate"
+                },
+                {
+                  "$ref": "#/$defs/OrPredicate"
+                },
+                {
+                  "$ref": "#/$defs/NotPredicate"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Predicate"
+        }
+      },
+      "title": "SeedRetrieval",
+      "type": "object"
+    },
+    "StructuralJoin": {
+      "additionalProperties": false,
+      "description": "How to traverse/join out from the retrieved seeds.",
+      "properties": {
+        "guards": {
+          "$ref": "#/$defs/Guards"
+        },
+        "paths": {
+          "items": {
+            "$ref": "#/$defs/PathDefinition"
+          },
+          "minItems": 1,
+          "title": "Paths",
+          "type": "array"
+        }
+      },
+      "required": [
+        "paths"
+      ],
+      "title": "StructuralJoin",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The portable, backend-/domain-agnostic join-spec lens contract.",
+  "properties": {
+    "join_spec_version": {
+      "minLength": 1,
+      "title": "Join Spec Version",
+      "type": "string"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "seed_retrieval": {
+      "$ref": "#/$defs/SeedRetrieval"
+    },
+    "structural_join": {
+      "$ref": "#/$defs/StructuralJoin"
+    }
+  },
+  "required": [
+    "join_spec_version",
+    "seed_retrieval",
+    "structural_join"
+  ],
+  "title": "JoinSpec",
+  "type": "object"
+}

@@ -1,0 +1,13 @@
+# MALFORMED — an unknown guard key placed directly on `guards` (not
+# under the `extensions` partition). Strict-by-default rejects it.
+# The forward-compat-correct form is `guards.extensions.fancy_guard`.
+join_spec_version: "1.0"
+name: bad-unknown-guard
+seed_retrieval:
+  entity_type: company
+structural_join:
+  paths:
+    - hops:
+        - edge_type: supplies
+  guards:
+    fancy_guard: true

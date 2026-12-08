@@ -1,0 +1,14 @@
+# MALFORMED — max_hops < min_hops. The Hop model_validator rejects it
+# with a localized message.
+join_spec_version: "1.0"
+name: bad-hop-range
+seed_retrieval:
+  entity_type: company
+structural_join:
+  paths:
+    - name: broken
+      hops:
+        - edge_type: supplies
+          direction: outbound
+          min_hops: 3
+          max_hops: 1

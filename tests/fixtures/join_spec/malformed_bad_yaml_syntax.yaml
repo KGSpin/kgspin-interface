@@ -1,0 +1,10 @@
+# MALFORMED — broken YAML syntax (unclosed bracket). Must yield a
+# localized parse error with a line number, not a raw traceback.
+join_spec_version: "1.0"
+name: bad-yaml
+seed_retrieval:
+  entity_type: [company
+structural_join:
+  paths:
+    - hops:
+        - edge_type: supplies

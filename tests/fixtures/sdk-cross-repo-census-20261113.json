@@ -1,0 +1,1215 @@
+{
+  "_about": "Names that code outside this package imports from kgspin_interface. Every `resolving` name must stay exported by kgspin_interface.sdk (tests/test_sdk_and_entry_points.py). `unresolved` names no longer exist here and must stay absent.",
+  "resolving": [
+    {
+      "module": "kgspin_interface",
+      "name": "AliasNotFoundError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "AliasRegistryUnreachableError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "BackendFactory"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "BasePlugin"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "BundleCompiledMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "BundleSourceYamlMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "CorpusDocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "CustomPointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "DOCUMENT_FETCHER_CONTRACT_VERSION"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "DocumentFetcher"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "DocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ExtractionMethod"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FetchConfig"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FetchResult"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FetcherError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FetcherMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FetcherNotFoundError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "FilePointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "GoldDataNone"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "GraphBackendMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "HttpsPointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "INSTALLATION_CONFIG_SCHEMA_V1"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "InstallationConfig"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "InstallationConfigMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "InvocationSpec"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "LLMAliasRecord"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "LLMAliasResolver"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "MasterCurrentPointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ModelBackend"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PIPELINE_CONFIG_SCHEMA_VERSION"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PipelineConfigMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PluginContext"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PluginMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "Pointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PromotionReceipt"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "PromptTemplateMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ProtocolMismatchError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "Provenance"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "Resource"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ResourceKind"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ResourceMetadataValidationError"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "ResourceStatus"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "S3Pointer"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "SCHEMA_V2"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "TuningRunInputs"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "TuningRunMetadata"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "__version__"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "assert_schema_compatible"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "bundle_compiled_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "bundle_source_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "check_promotion_chain"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "corpus_document_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "fetcher_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "graph_backend_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "installation_config_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "landers"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "load_pipeline_config"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "master_snapshot"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "pipeline_config_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "pipelines"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "prompt_template_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "tuning_run_id"
+    },
+    {
+      "module": "kgspin_interface",
+      "name": "typed_metadata"
+    },
+    {
+      "module": "kgspin_interface.bundle",
+      "name": "AnchorKeywords"
+    },
+    {
+      "module": "kgspin_interface.bundle",
+      "name": "Bundle"
+    },
+    {
+      "module": "kgspin_interface.bundle",
+      "name": "EntitySubtype"
+    },
+    {
+      "module": "kgspin_interface.bundle",
+      "name": "EntityType"
+    },
+    {
+      "module": "kgspin_interface.bundle",
+      "name": "RelationshipPattern"
+    },
+    {
+      "module": "kgspin_interface.config.flags",
+      "name": "EXTRACTION_FLAG_NAMES"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "FetcherError"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "FetcherNotFoundError"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "JoinSpecValidationError"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "ReplaceRetryExhausted"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "SidecarCorrupt"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "SidecarMissing"
+    },
+    {
+      "module": "kgspin_interface.exceptions",
+      "name": "UnknownFormatVersion"
+    },
+    {
+      "module": "kgspin_interface.extraction_batch.assertion",
+      "name": "AssertionSemantics"
+    },
+    {
+      "module": "kgspin_interface.extraction_batch.metadata",
+      "name": "TypeMetadataContainer"
+    },
+    {
+      "module": "kgspin_interface.extraction_batch.provenance_stamp",
+      "name": "ProvenanceStamp"
+    },
+    {
+      "module": "kgspin_interface.extraction_method",
+      "name": "ExtractionMethod"
+    },
+    {
+      "module": "kgspin_interface.fetchers",
+      "name": "DocumentFetcher"
+    },
+    {
+      "module": "kgspin_interface.gold",
+      "name": "_first_token"
+    },
+    {
+      "module": "kgspin_interface.gold",
+      "name": "migrate_v1_fact"
+    },
+    {
+      "module": "kgspin_interface.gold",
+      "name": "read_gold"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "Alias"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "CorroborationStatus"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "DocumentReferenceSet"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "EdgeDirection"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "Entity"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "EvidenceProvenance"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "FactAssertion"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphBackendAdapterError"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphBackendNotFoundError"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphBackendRecord"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphBackendRegistryUnreachableError"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphQuery"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphStore"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphStoreResolver"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphView"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "GraphWithProvenance"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "IncidenceStoreStats"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "MentionIncidence"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "MentionOccurrence"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "MentionVoteProvenance"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "NeighborhoodQuery"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "NeighborhoodView"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "RecordStatus"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "Relationship"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "RelationshipDetail"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "RuleProvenanceSummary"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "SourceSpan"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "SpanStatus"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "TextMatchQuery"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "TextMatchView"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "TrustFilter"
+    },
+    {
+      "module": "kgspin_interface.graph_store",
+      "name": "build_graph_store"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "FrontierToken"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "GraphCacheKey"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "GraphEdgeView"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "GraphNodeView"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "NeedsFetchEvent"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "NewSourceGraphEvent"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "ProgressEvent"
+    },
+    {
+      "module": "kgspin_interface.grow_live",
+      "name": "RawDocKey"
+    },
+    {
+      "module": "kgspin_interface.hashing",
+      "name": "canonical_bytes"
+    },
+    {
+      "module": "kgspin_interface.hashing",
+      "name": "sha256_hex"
+    },
+    {
+      "module": "kgspin_interface.ids",
+      "name": "bundle_compiled_id"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "BindingRecord"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "BindingUnresolvable"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "ChunkMap"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "DecisionRecord"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "ExtractDocument"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "INGEST_CONTRACT_VERSION"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "INGEST_REFUSAL_REASONS"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "IngestRefusalReason"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "IngestRefused"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "IngestRequest"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "IngestResult"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "KIND_FIELD"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "KindEntry"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "MasterIngestResult"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "MasterSet"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "check_request"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "ingest_binding_conflict"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "is_protected"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "kind_of"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "load_extract_document"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "master_version_problem"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "resolve_chunk_map"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "sidecar_kinds"
+    },
+    {
+      "module": "kgspin_interface.ingest",
+      "name": "text_digest"
+    },
+    {
+      "module": "kgspin_interface.installation",
+      "name": "InstallationConfig"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "AndPredicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "BackendCapabilities"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "Capability"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "ComparisonOperator"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "ComparisonPredicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "Guards"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "Hop"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "HopDirection"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "JoinPrimitive"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "JoinSpec"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "MatchMode"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "MatchPredicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "NotPredicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "OrPredicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "PRIMITIVE_CAPABILITY"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "PathDefinition"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "Predicate"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "Resolution"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "SeedRetrieval"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "StructuralJoin"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "required_primitives"
+    },
+    {
+      "module": "kgspin_interface.join_spec",
+      "name": "validate_join_spec_yaml"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "AMBIGUOUS"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "BOUND"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "BindingCandidate"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "BindingEvidence"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "BindingExport"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "DeclaredAttribute"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "IdentifierMatch"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "MASTER_BINDING_MECHANISM"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "MASTER_BINDING_STAGE"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "MasterBinding"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "Mention"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "NO_MATCH"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "OUT_OF_COVERAGE"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "PROVISIONAL_AUTHORITY"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "ProvisionalKey"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "binding_state_summary"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "compound_key"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "master_binding_link_decision"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "parse_provisional_id"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "provisional_id"
+    },
+    {
+      "module": "kgspin_interface.master_binding",
+      "name": "raw_name_of"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "AffectedDocument"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "ChangeKind"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "MasterAliasChange"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "MasterDiff"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "MasterDiffImpact"
+    },
+    {
+      "module": "kgspin_interface.master_diff",
+      "name": "check_impact_against_diff"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "FLOOR_METHOD_CLOPPER_PEARSON_ONE_SIDED"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "MasterCurrentPointer"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "PromotionFloorRow"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "PromotionReceipt"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "check_promotion_chain"
+    },
+    {
+      "module": "kgspin_interface.master_promotion",
+      "name": "check_receipt_against_manifest"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "MASTER_VERSION_CURRENT_POINTER"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "MasterSnapshot"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "MasterSourceProgram"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "MasterSourceRef"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "master_set_export_hash"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "master_snapshot_id"
+    },
+    {
+      "module": "kgspin_interface.master_snapshot",
+      "name": "master_version_problem"
+    },
+    {
+      "module": "kgspin_interface.models",
+      "name": "DomainModelDescriptor"
+    },
+    {
+      "module": "kgspin_interface.models",
+      "name": "ModelTask"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "DiscoveryDeepExtractorConfig"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "DiscoveryRapidExtractorConfig"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "ExtractorConfigBase"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "PipelineConfig"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "PipelineConfigError"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "load_pipeline_config"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "DocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "DocumentPlugin"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "FlowIdentity"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "NormalizationPlugin"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "PluginContext"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "SievePlugin"
+    },
+    {
+      "module": "kgspin_interface.plugin",
+      "name": "SynthesisPlugin"
+    },
+    {
+      "module": "kgspin_interface.provenance",
+      "name": "ProvenanceTriple"
+    },
+    {
+      "module": "kgspin_interface.provenance",
+      "name": "master_version_problem"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "BundleCompiledMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "BundleSourceYamlMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "CorpusDocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "FetcherMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "PipelineConfigMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "PluginMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "PromptTemplateMetadata"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "Resource"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "ResourceKind"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "ResourceRegistryClient"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "ResourceStatus"
+    },
+    {
+      "module": "kgspin_interface.registry_client",
+      "name": "TuningRunMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "BundleCompiledMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "BundleSourceYamlMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "CorpusDocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "CustomPointer"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "FetcherMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "FilePointer"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "HttpsPointer"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "InvocationSpec"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "PipelineConfigMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "PluginMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "Pointer"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "PromptTemplateMetadata"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "Provenance"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "Resource"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "ResourceKind"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "ResourceStatus"
+    },
+    {
+      "module": "kgspin_interface.resources",
+      "name": "S3Pointer"
+    },
+    {
+      "module": "kgspin_interface.schema",
+      "name": "validate_pipeline_bundle"
+    },
+    {
+      "module": "kgspin_interface.serializers.defaults",
+      "name": "GATED_FIELDS"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "CHUNK_FORMAT_VERSION"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "Chunk"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "LinkDecision"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "LinkScope"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "PayloadRef"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "ProtectedTargets"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "ReplaceDocumentResult"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "SOURCE_LINK_FORMAT_VERSION"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "SourceDocumentMetadata"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "SourceLink"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "TargetKind"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "present_fields"
+    },
+    {
+      "module": "kgspin_interface.source_links",
+      "name": "scope_key"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "FIXTURE_MASTER_ID"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "FixtureChunker"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "assert_evidence_span"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "fixture_extract_document"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "fixture_ingest_request"
+    },
+    {
+      "module": "kgspin_interface.testing",
+      "name": "fixture_master_set"
+    },
+    {
+      "module": "kgspin_interface.text",
+      "name": "CLINICAL_NORMALIZATION_VERSION"
+    },
+    {
+      "module": "kgspin_interface.text.normalize",
+      "name": "ChunkSpan"
+    },
+    {
+      "module": "kgspin_interface.text.normalize",
+      "name": "NORMALIZATION_VERSION"
+    },
+    {
+      "module": "kgspin_interface.text.normalize",
+      "name": "canonical_plaintext_from_clinical_json"
+    },
+    {
+      "module": "kgspin_interface.text.normalize",
+      "name": "canonical_plaintext_from_html"
+    },
+    {
+      "module": "kgspin_interface.text.normalize",
+      "name": "resolve_evidence_offsets"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "GoldDataInline"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "GoldDataNone"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "TuningRunGoldData"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "TuningRunInputs"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "TuningRunMetadata"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "TuningRunOutputs"
+    },
+    {
+      "module": "kgspin_interface.tuning",
+      "name": "TuningRunStatus"
+    },
+    {
+      "module": "kgspin_interface.version",
+      "name": "INSTALLATION_CONFIG_SCHEMA_V1"
+    },
+    {
+      "module": "kgspin_interface.version",
+      "name": "PIPELINE_CONFIG_SCHEMA_VERSION"
+    },
+    {
+      "module": "kgspin_interface.version",
+      "name": "SCHEMA_V2"
+    }
+  ],
+  "unresolved": [
+    {
+      "module": "kgspin_interface.manifest",
+      "name": "MasterDataSnapshotRef"
+    },
+    {
+      "module": "kgspin_interface.manifest",
+      "name": "PluginManifest"
+    },
+    {
+      "module": "kgspin_interface.pipelines",
+      "name": "FanOutExtractorConfig"
+    },
+    {
+      "module": "kgspin_interface.version",
+      "name": "CORE_PROTOCOL_VERSION"
+    },
+    {
+      "module": "kgspin_interface.version",
+      "name": "SCHEMA_VERSION"
+    }
+  ]
+}

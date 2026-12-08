@@ -1,0 +1,10 @@
+# MALFORMED — the required `structural_join` block is absent.
+join_spec_version: "1.0"
+name: missing-block
+seed_retrieval:
+  entity_type: company
+  predicate:
+    op: compare
+    field: sector
+    operator: eq
+    value: ai

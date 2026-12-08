@@ -1,0 +1,114 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kgspin-interface"
+version = "0.59.0"
+description = "Contract layer of the KGSpin engine — bundle types, plugin protocols, resource-registry contracts. Zero deps beyond pydantic."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Pireno, LLC", email = "info@kgspin.pro" }]
+
+dependencies = [
+    "pydantic>=2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/kgspin/kgspin-interface"
+Repository = "https://github.com/kgspin/kgspin-interface"
+Issues = "https://github.com/kgspin/kgspin-interface/issues"
+
+# Every intended way to run this
+# repo is a declared command, one per job, variants as subcommands. The jobs, their
+# help and what each reads/writes live in `kgspin_interface.cli.COMMANDS`;
+# docs/ENTRY-POINTS.md is generated from it. The `python -m kgspin_interface.tools.*`
+# and `python scripts/...` forms keep working unchanged.
+[project.scripts]
+kgspin-interface-validate = "kgspin_interface.cli:validate"
+kgspin-interface-schema = "kgspin_interface.cli:schema"
+kgspin-interface-generate = "kgspin_interface.cli:generate"
+kgspin-interface-demo = "kgspin_interface.cli:demo"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff",
+    "mypy",
+    "beautifulsoup4>=4.12",   # tests/text/ exercises canonical_plaintext_from_html
+    # tests/test_audit_installation_cli.py
+    # exercises the YAML branch of `kgspin_interface.tools.audit_installation`.
+    # Without PyYAML in dev extras, two tests fail on a clean `uv sync`. PyYAML
+    # is NOT a runtime dependency — `audit_installation.py` imports it lazily
+    # inside the YAML branch and exits cleanly when absent (rc=2).
+    "pyyaml>=6.0",
+]
+# Landers + builders that call
+# `canonical_plaintext_from_html` install `kgspin-interface[text]` to
+# pull in BeautifulSoup. The normalize module's HTML path imports bs4
+# lazily; non-text consumers (resolvers, clinical-only callers) don't pay.
+text = [
+    "beautifulsoup4>=4.12",
+]
+# Validating a gold file against
+# docs/contracts/gold-schema-v2.json with a JSON Schema engine. The Python
+# reader (`kgspin_interface.gold.read_gold`) does not need it.
+gold-jsonschema = [
+    "jsonschema>=4.18",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kgspin_interface"]
+# The vendored domain-schema key index travels WITH the package.
+# The plugin-facing tunables contract
+# is derived from it, and its derivation test must run in a wheel and on a
+# clone with no sibling repos — so it cannot be reached for at run time.
+artifacts = ["src/kgspin_interface/schemas/*.json"]
+# The derived-artifact gate's stamps (`<artifact>.stamp`) are repo
+# bookkeeping, not package data.
+exclude = ["*.stamp"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "TID"]
+
+# Isolation enforcement:
+# the join-spec contract is the leaf layer. It must NEVER import the loom
+# engine or the demo app. This is a FORMAL dependency check (ruff's
+# flake8-tidy-imports banned-api, rule TID251), not a grep — `ruff check`
+# fails the build on any such import. Mirrored by
+# tests/test_join_spec_isolation.py for an in-process assertion.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"kgspin_loom".msg = "kgspin-interface is the leaf contract repo — it must not import the loom engine (isolation contract)."
+"kgspin_demo".msg = "kgspin-interface is the leaf contract repo — it must not import the demo app (isolation contract)."
+"kgspin_demo_app".msg = "kgspin-interface is the leaf contract repo — it must not import the demo app (isolation contract)."
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+pythonpath = ["src"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "mypy>=1.10",
+    "beautifulsoup4>=4.14.3",
+    # Mirror of the `dev` extras
+    # entry — `uv sync` reads this group, so the audit-CLI YAML tests
+    # pass on a clean clone. See note in [project.optional-dependencies].
+    "pyyaml>=6.0",
+    # The join-spec isolation contract
+    # is enforced by ruff's banned-api rule (TID251). Pinned into the
+    # synced dev group so `uv run ruff check` (and
+    # tests/test_join_spec_isolation.py) run the formal dependency check.
+    "ruff>=0.6",
+]

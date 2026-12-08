@@ -1,0 +1,120 @@
+{
+  "CompiledListField": {
+    "fields": [
+      "entries",
+      "entry_type",
+      "origins",
+      "removed"
+    ],
+    "literals": {
+      "entry_type": [
+        "legal_form",
+        "pattern",
+        "words"
+      ]
+    }
+  },
+  "CompiledListsRecord": {
+    "fields": [
+      "files",
+      "includes",
+      "lists",
+      "resolver"
+    ]
+  },
+  "CompiledMapField": {
+    "fields": [
+      "entry_type",
+      "keys"
+    ],
+    "literals": {
+      "entry_type": [
+        "legal_form",
+        "pattern",
+        "words"
+      ]
+    }
+  },
+  "CompiledSingleField": {
+    "fields": [
+      "origin",
+      "value"
+    ]
+  },
+  "DeclaredFieldType": {
+    "fields": [
+      "entry_type",
+      "kind",
+      "map_keys",
+      "provenance_keys"
+    ],
+    "literals": {
+      "entry_type": [
+        "legal_form",
+        "pattern",
+        "words"
+      ],
+      "kind": [
+        "list",
+        "map",
+        "single"
+      ]
+    }
+  },
+  "LegalFormEntry": {
+    "fields": [
+      "aliases",
+      "enabled",
+      "form",
+      "provenance"
+    ]
+  },
+  "ListEntryOrigin": {
+    "fields": [
+      "removed_by_not",
+      "source"
+    ]
+  },
+  "ListFileRead": {
+    "fields": [
+      "path",
+      "sha256"
+    ]
+  },
+  "ListReference": {
+    "fields": [
+      "file",
+      "list",
+      "version"
+    ]
+  },
+  "PatternEntry": {
+    "fields": [
+      "enabled",
+      "key",
+      "meaning",
+      "pattern"
+    ]
+  },
+  "RemovedEntry": {
+    "fields": [
+      "not_position",
+      "not_source",
+      "removed_by_not",
+      "source",
+      "value"
+    ],
+    "literals": {
+      "removed_by_not": [
+        "True"
+      ]
+    }
+  },
+  "ResolverStamp": {
+    "fields": [
+      "list_layer",
+      "module",
+      "version"
+    ]
+  }
+}
