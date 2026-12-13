@@ -177,7 +177,8 @@ sibling repos compile against today.
 
 ## Installation
 
-Requires **Python `>=3.11`**. To use KGSpin, install the engine package:
+Requires **Python `>=3.11`**. Tested on macOS (Apple silicon); Linux and Windows should work but are not tested end to end.
+To use KGSpin, install the engine package:
 
 ```bash
 pip install kgspin            # the engine: core, errors, this contract layer and blueprint
