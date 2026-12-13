@@ -59,10 +59,8 @@ def test_release_runs_on_version_tags_only() -> None:
 
 def test_release_job_order_and_environments() -> None:
     jobs = _load(RELEASE)["jobs"]
-    assert set(jobs) == {"build", "publish-testpypi", "publish-pypi"}
-    assert jobs["publish-testpypi"]["needs"] == "build"
-    assert jobs["publish-pypi"]["needs"] == "publish-testpypi"
-    assert jobs["publish-testpypi"]["environment"]["name"] == "testpypi"
+    assert set(jobs) == {"build", "publish-pypi"}
+    assert jobs["publish-pypi"]["needs"] == "build"
     assert jobs["publish-pypi"]["environment"]["name"] == "pypi"
 
 
@@ -71,8 +69,7 @@ def test_oidc_token_only_in_the_upload_jobs() -> None:
     assert wf["permissions"] == {"contents": "read"}
     jobs = wf["jobs"]
     assert "permissions" not in jobs["build"]
-    for name in ("publish-testpypi", "publish-pypi"):
-        assert jobs[name]["permissions"] == {"id-token": "write"}, name
+    assert jobs["publish-pypi"]["permissions"] == {"id-token": "write"}
 
 
 def test_uploads_use_trusted_publishing_and_the_right_index() -> None:
@@ -83,12 +80,9 @@ def test_uploads_use_trusted_publishing_and_the_right_index() -> None:
         assert len(steps) == 1, job
         return steps[0]
 
-    test_with = publish_step("publish-testpypi").get("with", {})
     prod_with = publish_step("publish-pypi").get("with", {})
-    assert test_with.get("repository-url") == "https://test.pypi.org/legacy/"
     assert "repository-url" not in prod_with  # the default index, pypi.org
-    for with_ in (test_with, prod_with):  # no stored token: OIDC only
-        assert "password" not in with_ and "user" not in with_
+    assert "password" not in prod_with and "user" not in prod_with  # no stored token: OIDC only
 
 
 def test_build_checks_the_tag_and_the_distributions() -> None:
