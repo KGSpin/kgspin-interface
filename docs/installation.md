@@ -14,8 +14,16 @@ No environment variables, no services, no secrets: the package reads no configur
 
 ## Install
 
+To use the package, install the release from PyPI:
+
 ```bash
-cd kgspin-interface
+pip install kgspin-interface          # or: uv add kgspin-interface
+```
+
+To develop it, install from a clone:
+
+```bash
+git clone https://github.com/kgspin/kgspin-interface.git && cd kgspin-interface
 uv sync                          # runtime + the dev group
 uv sync --all-extras --locked    # every optional extra, without rewriting the lock
 ```
@@ -38,7 +46,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 uv run pytest
 ```
 
-On a clone with no other KGSpin checkout beside it, the suite gives `2274 passed, 17 skipped` (0.59.0).
+On a clone with no other KGSpin checkout beside it, the suite gives `2282 passed, 17 skipped` (0.59.1).
 
 Some tests compare this contract against `kgspin-core` or `kgspin-blueprint` checked out **next to** this
 one (`../kgspin-core`, `../kgspin-blueprint`). Without those checkouts they skip; they are counted in the
@@ -46,5 +54,6 @@ skips above.
 
 ## Using it from another repo
 
-Other repos depend on this one; this repo imports none of them. Install it as a dependency
-(`pip install -e <path>` or a git URL in your `pyproject.toml`).
+Other repos depend on this one; this repo imports none of them. Declare it as a dependency in your
+`pyproject.toml` (`kgspin-interface>=0.59.1`), or install a local clone with `pip install -e <path>` while
+changing the contract alongside your repo.

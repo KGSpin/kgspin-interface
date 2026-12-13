@@ -6,7 +6,7 @@ field-level reference. The pinned public surface is `__all__` in
 [`src/kgspin_interface/__init__.py`](../src/kgspin_interface/__init__.py).
 
 <!-- BEGIN GENERATED: models-header (scripts/gen_models_doc.py) -->
-Generated from `__all__` at **0.59.0** — 406 names in `__all__`, from 39 modules. Full index: [Export index](#export-index).
+Generated from `__all__` at **0.59.1** — 406 names in `__all__`, from 39 modules. Full index: [Export index](#export-index).
 <!-- END GENERATED: models-header -->
 
 Version axes at HEAD ([`version.py`](../src/kgspin_interface/version.py)):

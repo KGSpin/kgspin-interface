@@ -37,6 +37,9 @@ PACKAGE = REPO / "src" / "kgspin_interface"
 INIT = PACKAGE / "__init__.py"
 MODELS_DOC = REPO / "docs" / "models.md"
 README = REPO / "README.md"
+#: The README is also the PyPI project page, where a repo-relative link resolves
+#: against pypi.org and breaks. Its generated links are therefore absolute.
+README_LINK_BASE = "https://github.com/kgspin/kgspin-interface/blob/main/"
 
 _MARKER = re.compile(
     r"(<!-- BEGIN GENERATED: (?P<name>[\w-]+) \(scripts/gen_models_doc\.py\) -->\n)"
@@ -136,13 +139,13 @@ def render(region: str) -> str:
     if region == "readme-surface":
         lines = [
             f"Public surface at {summary} Per-symbol index: "
-            "[docs/models.md](docs/models.md#export-index).",
+            f"[docs/models.md]({README_LINK_BASE}docs/models.md#export-index).",
             "",
             "| Module | Names |",
             "|---|---:|",
         ]
         for mod, names in groups.items():
-            lines.append(f"| {_module_link(mod, '')} | {len(names)} |")
+            lines.append(f"| {_module_link(mod, README_LINK_BASE)} | {len(names)} |")
         return "\n".join(lines) + "\n"
     raise SystemExit(f"unknown generated region {region!r}")
 

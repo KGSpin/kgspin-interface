@@ -8,7 +8,7 @@ constant that crosses a repo boundary lives here. Runtime dependency surface is
 can pin it without pulling a transitive graph.
 
 <!-- BEGIN GENERATED: readme-version (scripts/gen_models_doc.py) -->
-Version: `0.59.0`.
+Version: `0.59.1`.
 <!-- END GENERATED: readme-version -->
 
 ## Mission
@@ -65,7 +65,7 @@ against:
 - **The extraction record and its read port** (0.44.0) —
   `ExtractionRecord` (the one graph record the extraction cache stores),
   the `GraphSource` Protocol that returns it, and a consumer contract-test
-  kit in `kgspin_interface.testing`. See [docs/models.md](docs/models.md).
+  kit in `kgspin_interface.testing`. See [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md).
 - **Version constants** — `SCHEMA_V2`, `DOCUMENT_FETCHER_CONTRACT_VERSION`,
   `PIPELINE_CONFIG_SCHEMA_VERSION`, `EXTRACTION_RECORD_FORMAT_VERSION`.
 
@@ -75,49 +75,49 @@ implementations, registry persistence) live in the consuming repos.
 ### Public surface
 
 <!-- BEGIN GENERATED: readme-surface (scripts/gen_models_doc.py) -->
-Public surface at **0.59.0** — 406 names in `__all__`, from 39 modules. Per-symbol index: [docs/models.md](docs/models.md#export-index).
+Public surface at **0.59.1** — 406 names in `__all__`, from 39 modules. Per-symbol index: [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md#export-index).
 
 | Module | Names |
 |---|---:|
-| [`backend_factory`](src/kgspin_interface/backend_factory.py) | 3 |
-| [`bundle`](src/kgspin_interface/bundle.py) | 11 |
-| [`compiled_lists`](src/kgspin_interface/compiled_lists.py) | 44 |
-| [`config.flags`](src/kgspin_interface/config/flags.py) | 3 |
-| [`domain_ontology`](src/kgspin_interface/domain_ontology.py) | 22 |
-| [`exceptions`](src/kgspin_interface/exceptions.py) | 17 |
-| [`extraction_batch`](src/kgspin_interface/extraction_batch/) | 7 |
-| [`extraction_method`](src/kgspin_interface/extraction_method.py) | 1 |
-| [`extraction_record`](src/kgspin_interface/extraction_record.py) | 1 |
-| [`extractor_tags`](src/kgspin_interface/extractor_tags.py) | 4 |
-| [`fetchers`](src/kgspin_interface/fetchers.py) | 3 |
-| [`gold`](src/kgspin_interface/gold.py) | 16 |
-| [`graph_source`](src/kgspin_interface/graph_source.py) | 3 |
-| [`graph_store`](src/kgspin_interface/graph_store.py) | 37 |
-| [`grow_live`](src/kgspin_interface/grow_live.py) | 10 |
-| [`hashing`](src/kgspin_interface/hashing.py) | 2 |
-| [`ids`](src/kgspin_interface/ids.py) | 12 |
-| [`ingest`](src/kgspin_interface/ingest.py) | 4 |
-| [`installation`](src/kgspin_interface/installation.py) | 3 |
-| [`landers`](src/kgspin_interface/landers.py) | 1 |
-| [`llm_alias`](src/kgspin_interface/llm_alias.py) | 4 |
-| [`master_binding`](src/kgspin_interface/master_binding.py) | 32 |
-| [`master_contract`](src/kgspin_interface/master_contract.py) | 2 |
-| [`master_diff`](src/kgspin_interface/master_diff.py) | 7 |
-| [`master_growth`](src/kgspin_interface/master_growth.py) | 35 |
-| [`master_promotion`](src/kgspin_interface/master_promotion.py) | 8 |
-| [`master_snapshot`](src/kgspin_interface/master_snapshot.py) | 7 |
-| [`models`](src/kgspin_interface/models.py) | 9 |
-| [`pipelines`](src/kgspin_interface/pipelines.py) | 14 |
-| [`plugin`](src/kgspin_interface/plugin.py) | 5 |
-| [`provenance`](src/kgspin_interface/provenance.py) | 6 |
-| [`registry_client`](src/kgspin_interface/registry_client.py) | 4 |
-| [`resources`](src/kgspin_interface/resources.py) | 22 |
-| [`schema`](src/kgspin_interface/schema.py) | 4 |
-| [`schema_dictionary`](src/kgspin_interface/schema_dictionary.py) | 4 |
-| [`serializers`](src/kgspin_interface/serializers/) | 1 |
-| [`source_links`](src/kgspin_interface/source_links.py) | 24 |
-| [`tuning`](src/kgspin_interface/tuning.py) | 8 |
-| [`version`](src/kgspin_interface/version.py) | 6 |
+| [`backend_factory`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/backend_factory.py) | 3 |
+| [`bundle`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/bundle.py) | 11 |
+| [`compiled_lists`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/compiled_lists.py) | 44 |
+| [`config.flags`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/config/flags.py) | 3 |
+| [`domain_ontology`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/domain_ontology.py) | 22 |
+| [`exceptions`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/exceptions.py) | 17 |
+| [`extraction_batch`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/extraction_batch/) | 7 |
+| [`extraction_method`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/extraction_method.py) | 1 |
+| [`extraction_record`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/extraction_record.py) | 1 |
+| [`extractor_tags`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/extractor_tags.py) | 4 |
+| [`fetchers`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/fetchers.py) | 3 |
+| [`gold`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/gold.py) | 16 |
+| [`graph_source`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/graph_source.py) | 3 |
+| [`graph_store`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/graph_store.py) | 37 |
+| [`grow_live`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/grow_live.py) | 10 |
+| [`hashing`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/hashing.py) | 2 |
+| [`ids`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/ids.py) | 12 |
+| [`ingest`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/ingest.py) | 4 |
+| [`installation`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/installation.py) | 3 |
+| [`landers`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/landers.py) | 1 |
+| [`llm_alias`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/llm_alias.py) | 4 |
+| [`master_binding`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_binding.py) | 32 |
+| [`master_contract`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_contract.py) | 2 |
+| [`master_diff`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_diff.py) | 7 |
+| [`master_growth`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_growth.py) | 35 |
+| [`master_promotion`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_promotion.py) | 8 |
+| [`master_snapshot`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_snapshot.py) | 7 |
+| [`models`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/models.py) | 9 |
+| [`pipelines`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/pipelines.py) | 14 |
+| [`plugin`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/plugin.py) | 5 |
+| [`provenance`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/provenance.py) | 6 |
+| [`registry_client`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/registry_client.py) | 4 |
+| [`resources`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/resources.py) | 22 |
+| [`schema`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/schema.py) | 4 |
+| [`schema_dictionary`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/schema_dictionary.py) | 4 |
+| [`serializers`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/serializers/) | 1 |
+| [`source_links`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/source_links.py) | 24 |
+| [`tuning`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/tuning.py) | 8 |
+| [`version`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/version.py) | 6 |
 <!-- END GENERATED: readme-surface -->
 
 ### Deterministic and agentic runs: the choice is declared, not hidden
@@ -177,28 +177,40 @@ sibling repos compile against today.
 
 ## Installation
 
-Prerequisites:
+Requires **Python `>=3.11`**. To use KGSpin, install the engine package:
 
-- **Python `>=3.11`** (enforced by `pyproject.toml`).
-- A virtual environment tool — `uv` is the team default, but any
-  PEP 517-aware installer works.
+```bash
+pip install kgspin            # the engine: core, errors, this contract layer and blueprint
+pip install 'kgspin[loom]'    # adds loom, for joining graphs across documents and sources
+```
 
-Install from source, in a clone of this repository. Install the runtime
-dependency only:
+`kgspin` already includes `kgspin-interface`; you do not need to install it separately.
+
+Install `kgspin-interface` on its own only when you need the contracts without the engine:
+for example, you write an adapter or a plugin against these types and Protocols and do not run
+extractions yourself.
+
+```bash
+pip install kgspin-interface
+# or, with uv:
+uv add kgspin-interface
+```
+
+Its only runtime dependency is `pydantic>=2.0`. Optional extras:
+
+```bash
+pip install 'kgspin-interface[text]'             # canonical_plaintext_from_html (BeautifulSoup)
+pip install 'kgspin-interface[gold-jsonschema]'  # validate gold files with a JSON Schema engine
+```
+
+To work on the contract itself, install from a clone with the dev extras
+(tests and development tools):
 
 ```bash
 git clone https://github.com/kgspin/kgspin-interface.git && cd kgspin-interface
-uv sync
+uv sync --all-extras
 # or, without uv:
 python -m venv .venv && source .venv/bin/activate
-pip install -e .
-```
-
-Install with dev extras (tests and development tools):
-
-```bash
-uv sync --all-extras
-# or:
 pip install -e '.[dev]'
 ```
 
@@ -233,7 +245,7 @@ Any other edge is a design bug.
 ## Quickstart
 
 Five-minute tour: import a model, hash a bundle, catch
-`ProtocolMismatchError`. Copy-pasteable against an installed checkout.
+`ProtocolMismatchError`. Copy-pasteable once the package is installed.
 
 ```python
 from kgspin_interface import (
@@ -277,7 +289,7 @@ except ProtocolMismatchError as exc:
     print(exc.expected, exc.got)  # 5.3 1.9
 ```
 
-Minimal plugin subclass — see [docs/protocols/](docs/protocols/README.md)
+Minimal plugin subclass — see [docs/protocols/](https://github.com/kgspin/kgspin-interface/blob/main/docs/protocols/README.md)
 for each hub:
 
 ```python
@@ -332,27 +344,27 @@ exists to prevent.
 ## API reference
 
 The public import surface is pinned in
-[`src/kgspin_interface/__init__.py`](src/kgspin_interface/__init__.py) `__all__`.
+[`src/kgspin_interface/__init__.py`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/__init__.py) `__all__`.
 In-depth docs:
 
-- [docs/protocols/](docs/protocols/README.md) — the four plugin hubs.
-- [docs/versioning.md](docs/versioning.md) — version axes and migration policy.
-- [docs/hashing.md](docs/hashing.md) — canonical hashing and stable ids.
-- [docs/models.md](docs/models.md) — module-level model map.
+- [docs/protocols/](https://github.com/kgspin/kgspin-interface/blob/main/docs/protocols/README.md) — the four plugin hubs.
+- [docs/versioning.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/versioning.md) — version axes and migration policy.
+- [docs/hashing.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/hashing.md) — canonical hashing and stable ids.
+- [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md) — module-level model map.
 - The plugin-facing tunables contract is enumerated in
-  [`bundle.py`](src/kgspin_interface/bundle.py) (`NATIVE_TUNABLES`), and each
+  [`bundle.py`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/bundle.py) (`NATIVE_TUNABLES`), and each
   entry names the domain-bundle dictionary path it reads. The dictionary's
   structural key index is a GENERATED artifact — regenerate it with
   `uv run python scripts/generators/generate_domain_schema_key_index.py`,
   never by hand. The generator reads the domain-bundle dictionary from a
   `kgspin-blueprint` checkout beside this one (or `--dictionary PATH`); without
   one it exits with "domain-bundle dictionary not found".
-- [docs/ENTRY-POINTS.md](docs/ENTRY-POINTS.md) — the four console scripts
+- [docs/ENTRY-POINTS.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/ENTRY-POINTS.md) — the four console scripts
   (`pyproject.toml [project.scripts]`) and their subcommands.
 
 ## Development
 
-Run the test suite from a dev-install checkout:
+Run the test suite from a clone installed with the dev extras (see Installation):
 
 ```bash
 uv run pytest
@@ -368,14 +380,14 @@ uv run pytest
   by the maintainers before they land.
 - **Out-of-scope for this repo:** domain values, YAML bundles, API clients,
   registry persistence. Those belong in sibling repos.
-- How to contribute (licence, DCO sign-off, tests): [CONTRIBUTING.md](CONTRIBUTING.md).
-  Code of conduct: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-  Security reports: [SECURITY.md](SECURITY.md), never a public issue.
+- How to contribute (licence, DCO sign-off, tests): [CONTRIBUTING.md](https://github.com/kgspin/kgspin-interface/blob/main/CONTRIBUTING.md).
+  Code of conduct: [CODE_OF_CONDUCT.md](https://github.com/kgspin/kgspin-interface/blob/main/CODE_OF_CONDUCT.md).
+  Security reports: [SECURITY.md](https://github.com/kgspin/kgspin-interface/blob/main/SECURITY.md), never a public issue.
 
 ## Contact
 
 General questions: **info@kgspin.pro**. Security issues: **security@kgspin.pro**
-(see [SECURITY.md](SECURITY.md)).
+(see [SECURITY.md](https://github.com/kgspin/kgspin-interface/blob/main/SECURITY.md)).
 
 ## Data protection
 
@@ -389,10 +401,10 @@ third-party endpoints at run time (see SECURITY.md).
 
 ## Licence
 
-Apache License 2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Pireno, LLC.
+Apache License 2.0 — see [LICENSE](https://github.com/kgspin/kgspin-interface/blob/main/LICENSE) and [NOTICE](https://github.com/kgspin/kgspin-interface/blob/main/NOTICE). Copyright 2026 Pireno, LLC.
 
 Models and data: this package loads no model; the data it carries (test fixtures only) is listed in
-[MODEL_AND_DATA_CARD.md](MODEL_AND_DATA_CARD.md).
+[MODEL_AND_DATA_CARD.md](https://github.com/kgspin/kgspin-interface/blob/main/MODEL_AND_DATA_CARD.md).
 
 This project is built with AI-assisted development, using an
 [agentic workflow template](https://github.com/apireno/agent-workflow-template).

@@ -990,4 +990,4 @@ __all__ = [
     "source_kind",
 ]
 
-__version__ = "0.59.0"
+__version__ = "0.59.1"

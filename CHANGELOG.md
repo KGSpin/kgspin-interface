@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.59.1
+
+Packaging only; no change to the contract (types, Protocols, version constants or hashing are those of 0.59.0).
+
+- Published on PyPI: `pip install kgspin-interface`. The README, which is also the PyPI project page, now installs by
+  pip, and its links are absolute so they resolve on PyPI.
+- SECURITY.md, CONTRIBUTING.md and docs/installation.md no longer say the package is not on PyPI.
+- A release workflow builds, checks and publishes each `v*` tag: TestPyPI first, then PyPI behind a reviewed
+  environment, using trusted publishing.
+
 ## 0.59.0
 
 First public release. The contract types, Protocols, version constants and canonical hashing that `kgspin-core`,

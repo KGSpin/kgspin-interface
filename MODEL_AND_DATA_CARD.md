@@ -1,6 +1,6 @@
 # Model and data card: kgspin-interface
 
-**Version:** `v0.59.0`
+**Version:** `v0.59.1`
 
 ## Models loaded
 

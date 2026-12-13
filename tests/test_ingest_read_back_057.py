@@ -388,7 +388,7 @@ def test_exports() -> None:
     import kgspin_interface
     import kgspin_interface.testing as testing
 
-    assert kgspin_interface.__version__ == "0.59.0"
+    assert kgspin_interface.__version__ == "0.59.1"
     for name in ("INGEST_READ_BACK_CASES", "IngestReadBackCase", "FIXTURE_AMBIGUOUS",
                  "FIXTURE_OUT_OF_COVERAGE", "FIXTURE_BINDING_SERVICE_HASH",
                  "round_trip_pre_057_payloads"):

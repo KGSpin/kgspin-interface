@@ -33,7 +33,7 @@ Pull requests with unsigned commits cannot be merged. To sign off commits you al
 
 ## Setting up
 
-The project installs from source (it is not on PyPI). From a clone:
+Users install the package from PyPI (`pip install kgspin-interface`). To contribute, install from a clone:
 
 ```bash
 git clone https://github.com/kgspin/kgspin-interface.git && cd kgspin-interface

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kgspin-interface"
-version = "0.59.0"
+version = "0.59.1"
 description = "Contract layer of the KGSpin engine — bundle types, plugin protocols, resource-registry contracts. Zero deps beyond pydantic."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -68,6 +68,34 @@ artifacts = ["src/kgspin_interface/schemas/*.json"]
 # The derived-artifact gate's stamps (`<artifact>.stamp`) are repo
 # bookkeeping, not package data.
 exclude = ["*.stamp"]
+
+# The sdist lists what it ships rather than relying on ignore files, so a build
+# from a working tree with untracked local files publishes only the public tree.
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/schemas",
+    "/docs/*.md",
+    "/docs/architecture",
+    "/docs/contracts",
+    "/docs/protocols",
+    "/scripts/gen_*.py",
+    "/scripts/demo",
+    "/scripts/generators",
+    "/.github/workflows",
+    "/CHANGELOG.md",
+    "/CODE_OF_CONDUCT.md",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+    "/MODEL_AND_DATA_CARD.md",
+    "/NOTICE",
+    "/README.md",
+    "/SECURITY.md",
+    "/pyproject.toml",
+    "/uv.lock",
+]
+exclude = ["*.stamp", "__pycache__"]
 
 [tool.ruff]
 line-length = 100

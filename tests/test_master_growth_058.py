@@ -430,7 +430,7 @@ def test_drift_from_0571_names_additions() -> None:
         assert any(line.startswith(f"{model}: added model") for line in body), model
     assert describe_master_contract_drift(DIGEST_0571)[0].startswith("master contract drift")
     assert MASTER_CONTRACT_DIGEST != DIGEST_0571
-    assert kgspin_interface.__version__ == "0.59.0"
+    assert kgspin_interface.__version__ == "0.59.1"
 
 
 # --- the grown master id ----------------------------------------------------------------------
