@@ -1,13 +1,12 @@
 name: release
 
-# Publishes a tagged release to TestPyPI, then to PyPI.
+# Publishes a tagged release to PyPI.
 #
 #   1. build             - test, build the sdist and wheel, check them with `twine check --strict`
-#   2. publish-testpypi  - upload to test.pypi.org (environment "testpypi")
-#   3. publish-pypi      - upload to pypi.org (environment "pypi": a required reviewer approves the run)
+#   2. publish-pypi      - upload to pypi.org (environment "pypi": a required reviewer approves the run)
 #
-# Uploads use trusted publishing (OIDC): no API token is stored in this repository. Each index must
-# list this repository, this workflow file and the job's environment as a trusted publisher.
+# Uploads use trusted publishing (OIDC): no API token is stored in this repository. PyPI must list
+# this repository, this workflow file and the job's environment as a trusted publisher.
 # Every action is pinned to a full commit SHA; the comment names the release it was taken from.
 
 on:
@@ -52,27 +51,8 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish-testpypi:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: testpypi
-      url: https://test.pypi.org/project/kgspin-interface/
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
-        with:
-          repository-url: https://test.pypi.org/legacy/
-          # A re-run after a declined PyPI approval must not fail on files TestPyPI already holds.
-          skip-existing: true
-
   publish-pypi:
-    needs: publish-testpypi
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: pypi
