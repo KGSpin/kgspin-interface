@@ -49,7 +49,8 @@ against:
 - **The plugin-facing tunables contract** — `CompiledArtifact` (what a plugin
   reads off a compiled bundle) and `NATIVE_TUNABLES` (the reading surface,
   DERIVED from the domain-bundle dictionary of record). A plugin declares what
-  it reads; a name no domain schema declares fails the load, naming the field.
+  it reads; `assert_plugin_contract` refuses a name no domain schema declares,
+  naming the field.
 - **Fetcher contracts** — `DocumentFetcher` (raw document bytes) and
   `GoldDataFetcher` (ground-truth triples). Distinct layers, distinct
   exception families.
@@ -59,10 +60,12 @@ against:
 - **Pipeline runtime types** — `PipelineConfig`, `PipelineStage`,
   `OutputSchema`.
 - **Schema gate** — `assert_schema_compatible`, `validate_pipeline_bundle`,
-  `ProtocolMismatchError`.
+  `ProtocolMismatchError`. These check the version of the pre-v6 `Bundle`
+  model (`SCHEMA_V2`, "5.3"); they reject the v6.3 compiled bundles that
+  kgspin-blueprint ships.
 - **Canonical hashing + stable ids** — `sha256_hex`, `sha256_file`, and the
   per-kind id helpers in `ids.py`.
-- **The extraction record and its read port** (0.44.0) —
+- **The extraction record and its read port** —
   `ExtractionRecord` (the one graph record the extraction cache stores),
   the `GraphSource` Protocol that returns it, and a consumer contract-test
   kit in `kgspin_interface.testing`. See [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md).
@@ -147,8 +150,7 @@ fixes the shapes that make that choice explicit and auditable:
   depends on this repo.
 - **External plugin authors** writing a `DocumentPlugin` / `NormalizationPlugin`
   / `SynthesisPlugin` / `SievePlugin` against the four plugin hubs (document, normalization, synthesis, sieve).
-- **Partners** consuming compiled bundle artifacts and needing the wire-level
-  `SCHEMA_V2` contract.
+- **Partners** consuming compiled bundle artifacts.
 
 If you're writing code that imports from `kgspin_interface`, this is the repo
 that governs what's allowed to cross your boundary.
@@ -171,13 +173,10 @@ processes write; it executes no runs and holds no gold.
 Not a scaffold. The shipped modules are the contract the KGSpin engine and its
 sibling repos compile against today.
 
-- The older `DomainPlugin` / `BundleProvider` / `CorpusFetcher` / `DomainExpert`
-  / `EvalDataset` family was retired in 0.4.0. `FileStoreLayout` and
-  `iter_artifacts` were retired in 0.5.0.
-
 ## Installation
 
-Requires **Python `>=3.11`**. Tested on macOS (Apple silicon); Linux and Windows should work but are untested end to end.
+Requires **Python `>=3.11`**. Tested on macOS (Apple silicon). CI runs the tests on Linux with Python 3.11 to 3.13.
+Windows is untested.
 To use KGSpin, install the engine package:
 
 ```bash
@@ -201,8 +200,12 @@ Its only runtime dependency is `pydantic>=2.0`. Optional extras:
 
 ```bash
 pip install 'kgspin-interface[text]'             # canonical_plaintext_from_html (BeautifulSoup)
-pip install 'kgspin-interface[gold-jsonschema]'  # validate gold files with a JSON Schema engine
+pip install 'kgspin-interface[gold-jsonschema]'  # installs jsonschema, for validating gold files
 ```
+
+The gold JSON Schema itself, `docs/contracts/gold-schema-v2.json`, is in this repository, not in the wheel. The YAML
+checks of `kgspin-interface-validate` (`join-spec`, and `installation` on a YAML file) also need PyYAML
+(`pip install pyyaml`).
 
 To work on the contract itself, install from a clone with the dev extras
 (tests and development tools):
@@ -218,9 +221,12 @@ pip install -e '.[dev]'
 ## Environment variables
 
 **None in the package.** A source grep
-(`grep -rn 'os.environ\|os.getenv\|getenv(' src/`) returns no hits:
-`kgspin-interface` is a pure contract layer — it performs no IO and reads no
-configuration at import time. A few scripts under `scripts/` read optional
+(`grep -rn 'os.environ\|os.getenv\|getenv(' src/`) finds only two docstrings,
+which describe what an adapter reads. `kgspin-interface` reads no environment
+variables and no configuration at import time. It does no IO on import; a few
+functions read files or call the network when you call them (for example,
+`read_gold` reads a file and `LLMAliasResolver` calls the HTTP endpoint you
+give it). A few scripts under `scripts/` read optional
 variables, named in their own `--help`. Consumers that set environment
 variables to drive *their* behavior own those variables in their own repos.
 
@@ -275,7 +281,7 @@ bundle = Bundle(
         ),
     ),
 )
-print(sha256_hex(bundle))  # deterministic across machines / languages
+print(sha256_hex(bundle))  # the same on every machine
 
 # The same content always hashes to the same bytes.
 assert sha256_hex(bundle) == sha256_hex(Bundle(**bundle.model_dump()))
@@ -303,7 +309,7 @@ class LexiconSieve(SievePlugin):
     version = "0.1.0"
     # DECLARE what you read off the compiled artifact. Every name must be on
     # the plugin-facing tunables contract; `reads = ()` is fine for a plugin
-    # that reads none. Declaring is what buys the load-time refusal below.
+    # that reads none. Declaring is what lets the check below refuse it.
     reads = ("relationship_precision",)
 
     def filter_triple(self, subject, predicate, obj, context: PluginContext) -> bool:
@@ -320,11 +326,18 @@ assert_plugin_contract(LexiconSieve)   # raises if a declared read is not on
 assert LexiconSieve.schema_version == SCHEMA_V2   # the contract, naming it
 ```
 
+**Not yet supported by kgspin-core.** kgspin-core 0.3.2 hands plugins its own
+compiled-bundle object, which does not have the `CompiledArtifact` names such as
+`relationship_precision`, and it does not call `assert_plugin_contract`. Under
+the engine, this example raises `AttributeError` at its first triple; the engine
+logs the error and keeps the triple, so the sieve removes nothing.
+
 The plugin holds no domain content: every value it acts on is the artifact's
 own declaration, so re-pointing it at another domain changes its behaviour with
 no plugin edit.
 
-A plugin written against a field that no domain schema declares does not load:
+A plugin written against a field that no domain schema declares fails
+`assert_plugin_contract`:
 
 ```python
 class Legacy(SievePlugin):
