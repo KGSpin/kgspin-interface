@@ -257,11 +257,13 @@ class BindingRecord(BaseModel):
     emitted at extract time, or the one core's binder program emitted at ingest. There is one
     event-id concept.
 
-    ``growth_decision`` (0.58.0): the binder's
-    :class:`~kgspin_interface.master_growth.GrowthDecision` for an entity of a grown-mode type
-    under :attr:`IngestRequest.master_growth` ``on`` (every such entity, whichever step
-    fired). It agrees with ``binding`` (:func:`growth_decision_binding_conflict`). Written to the
-    sidecar tier; omitted from the dump while ``None``, so a 0.57.x record re-dumps byte-equal."""
+    ``growth_decision`` (0.58.0; format 2 in 0.60.0): the binder's
+    :class:`~kgspin_interface.master_growth.GrowthDecision` for a *due* entity under
+    :attr:`IngestRequest.master_growth` ``on`` (an entity of a ``grow`` or ``snap_only`` type the
+    curated ladder left unbound, whichever growth step fired). Core's binder decides; the
+    candidate source searches and stores. It agrees with ``binding``
+    (:func:`growth_decision_binding_conflict`). Written to the sidecar tier; omitted from the
+    dump while ``None``, so a 0.57.x record re-dumps byte-equal."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -271,8 +273,8 @@ class BindingRecord(BaseModel):
     char_end: int | None = Field(default=None, ge=0)
     growth_decision: GrowthDecision | None = Field(
         default=None, json_schema_extra=_sidecar("growth-decision", "derived"),
-        description="0.58.0: the growth decision behind an ingest-time binding of a grown-mode "
-        "type. Omitted from the dump while None.")
+        description="0.58.0: the growth decision behind an ingest-time binding of a due entity "
+        "(format 2 since 0.60.0). Omitted from the dump while None.")
 
     @model_validator(mode="after")
     def _span(self) -> BindingRecord:
@@ -488,8 +490,9 @@ class IngestRequest(BaseModel):
     the extract is not rewritten. Every ingest-time binding must name this version
     (:func:`ingest_binding_conflict`; ``binder_version_mismatch``).
 
-    ``master_growth`` (0.58.0): ``on`` lets the ingest-time binder grow masters
-    for grown-mode types (aliases at step 2, new masters at step 3); valid only with
+    ``master_growth`` (0.58.0): ``on`` runs the binder's growth step for the types whose
+    growth mode (0.60.0, :class:`~kgspin_interface.master_growth.MasterGrowthSettings`) is
+    ``grow`` or ``snap_only``; valid only with
     ``bind_master_version`` set (else ``contract_violation``). ``None`` (omitted from the dump)
     and ``off`` mean no growth; a frozen reload is ``off``. Under growth every binding still
     names ``bind_master_version`` (the base snapshot); the moved state is
@@ -506,7 +509,7 @@ class IngestRequest(BaseModel):
         "ingest; never @current. None = no ingest-time binding; omitted from the dump while None.")
     master_growth: MasterGrowth | None = Field(
         default=None,
-        description="0.58.0: 'on' grows masters for grown-mode types at ingest; needs "
+        description="0.58.0: 'on' runs the growth step for grow / snap_only types; needs "
         "bind_master_version. None = off; omitted from the dump while None.")
 
     @field_validator("bind_master_version")

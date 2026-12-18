@@ -139,7 +139,7 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 
 ## SDK — `kgspin_interface.sdk`
 
-487 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
+517 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
 
 ### `kgspin_interface`
 
@@ -172,6 +172,15 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 - `read_compiled_artifact` — Load a compiled artifact from ``path`` into a :class:`CompiledArtifactReader`.
 - `RelationshipPattern` — Bundle model: one relationship type (definition, source/target entity types, anchor keywords, equivalents).
 - `undeclared_tunables` — Which of ``names`` the plugin-facing contract does not carry, in order.
+
+### `kgspin_interface.candidate_source`
+
+- `CandidateLookup` — Level 1: a source core can search (see the module docstring for the obligations).
+- `CandidateSourceInfo` — What ``describe()`` returns: the source's name, its capability, its version (``None`` = not stated) and the scale of its own score (``None`` = it gives none).
+- `CandidateStore` — Level 2: a source that also keeps what growth writes.
+- `ScoreScale` — The scale of a source's own score: ``low < high``, higher is better. Each bound is read by :func:`exact_number` and dumped as :data:`DECIMAL_TEXT` (no float in canonical bytes).
+- `source_score_ppm` — A raw source score as integer ppm on its declared scale: ``10^6 x (value - low) // (high - low)``, computed exactly by :func:`exact_number` (``0.3`` on ``0..1`` is 300000). ``value`` may be a number or :data:`DECIMAL_TEXT`. Refuses (``growth_refused``) a score from a source with no scale, a value outside the scale, NaN, an infinity, a bool and a float that is not a plain number.
+- `SourceCapability` — Literal type (0.60.0): what a candidate source can do — `lookup` (level 1) or `lookup_and_store` (level 2).
 
 ### `kgspin_interface.compiled_lists`
 
@@ -532,41 +541,65 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 
 ### `kgspin_interface.master_growth`
 
-- `ALIAS_GROW_OP` — The growth-log op name of a step-2 alias (`alias.grow`; 0.58.0).
-- `AUTHORITY_MODES` — The `AuthorityMode` wire values (`curated`, `grown`) (0.58.0).
-- `AuthorityMode` — Literal type (0.58.0): how a type's master data is kept — `curated` (default) or `grown` at ingest.
-- `CANDIDATE_ORIGINS` — The `CandidateOrigin` wire values (`snapshot`, `grown`).
-- `CandidateOrigin` — Literal type: where a growth candidate comes from — the base `snapshot`, or `grown` earlier in the same load.
-- `CandidateScore` — One candidate as the binder scored it, in parts per million. ``search_rank`` is the candidate's search rank, recorded only.
-- `CURATED_AUTHORITY_MODE` — The default authority mode (`curated`): masters come only from sources and the edit log of record.
-- `GROWN_ALIAS_KIND` — The alias kind (`grown`) of an alias added by growth step 2; never an identity kind.
-- `GROWN_AUTHORITY_MODE` — The authority mode (`grown`) under which aliases and masters are grown at ingest.
-- `grown_master_id` — The id of a master created by growth step 3: ``<authority>:<sha256>``, the full SHA-256 of the canonical JSON of :func:`grown_master_id_payload`. **No base snapshot is in the hash**, so a frozen reload and a re-growth from another base give the same id for the same name. Core mints it in the decision (``resulting_id``); the adapter stores what the decision names and never mints. The ONE rule.
-- `growth_decision_criteria_conflict` — Why ``decision`` was not decided under ``criteria``, or ``None``.
-- `growth_decision_id` — Full SHA-256 of the canonical decision without ``decision_id`` and without ``None`` fields. The ONE rule.
-- `growth_decision_input_conflict` — Why ``decision`` is not a decision over ``candidate_set``, or ``None``: the same document, entity, name, type and master state before, and only candidates of the set.
-- `GROWTH_EDIT_OPS` — The growth-log op names (`alias.grow`, `master.create`) blueprint and the adapter mirror (0.58.0).
-- `GROWTH_STEP_OPS` — Growth step -> the growth-log op it writes (fuzzy_alias: alias.grow, admitted: master.create).
+- `AdmissionSettings` — When ``grow`` admits a new master: documents naming it, distinct genres among them and documents where it had the same maker, each counting this document (``0`` turns the maker test off).
+- `AdmissionTest` — One admission or hold test as decided: ``passed`` is ``observed >= required``.
+- `ALIAS_GROW_OP` — The write op of an alias grown onto an existing master (`alias.grow`).
+- `candidate_order_key` — The ONE candidate order: search score descending, then ``search_hits`` descending, then ``master_id``. A score or hit count a source does not supply sorts after every supplied one.
+- `CANDIDATE_ORIGINS` — The `CandidateOrigin` wire values (`snapshot`, `grown`, `document`).
+- `CandidateOrigin` — Literal type: where a growth candidate comes from — the base `snapshot`, `grown` by an earlier document, or (core only) admitted earlier in the same `document`.
+- `CandidateScore` — One candidate as the binder scored it, in parts per million: core's ``score_ppm`` (``(token_overlap_ppm + edit_similarity_ppm) // 2``, best over the candidate's names; ``matched_name`` is that name), the source's ``source_score_ppm`` when supplied, and ``used_ppm``, the score the decision's ranking compared. ``search_rank`` is the candidate's place in its set (``None`` for a master admitted earlier in the document); ``source_metrics`` is recorded only and left out of the decision's id.
+- `GROWN_ALIAS_KIND` — The alias kind (`grown`) of an alias added by `alias.grow`; never an identity kind.
+- `GROWN_AUTHORITY` — The authority (id prefix) of every grown master, fixed per type (`grown`) (0.60.0).
+- `grown_master_id` — The id of a grown master: ``<authority>:<sha256>``, the full SHA-256 of the canonical JSON of :func:`grown_master_id_payload`. **No base snapshot is in the hash**, so a frozen reload and a re-growth from another base give the same id for the same name. Core mints it in the decision (``resulting_id``); a source stores what the output block names and never mints. The ONE rule.
+- `GROWTH_CANDIDATE_CEILING` — The most candidates one set may hold (128); above it a source refuses `candidate_overflow`, never truncates (0.60.0).
+- `growth_decision_id` — Full SHA-256 of the canonical decision without ``decision_id``, without ``None`` fields and without each candidate's ``source_metrics`` (:data:`DECISION_ID_EXCLUDED_CANDIDATE_FIELDS`: an outside reading that drifts does not change an identical decision's id; the readings stay in the record). The ONE rule.
+- `growth_decision_input_conflict` — Why ``decision`` is not a decision over ``candidate_set``, or ``None``: the same document, entity, name, type, family and master state before, and only candidates of the set or masters admitted earlier in the same document (origin ``document``).
+- `GROWTH_EDIT_OPS` — The two write ops of a growth output block (`alias.grow`, `master.create`).
+- `GROWTH_INPUT_FORMAT` — The format string of a binder call's growth input (`kgspin-core-growth-input/1`).
+- `GROWTH_LOG_OPS` — The ops a candidate source's growth log appends (`alias.grow`, `master.create`, `held`, `maker.observe`) (0.60.0).
+- `GROWTH_MODES` — The `GrowthMode` wire values (`grow`, `snap_only`, `off`) (0.60.0).
+- `GROWTH_OUTPUT_FORMAT` — The format string of a binder call's growth output block (`kgspin-core-growth-output/1`).
+- `GROWTH_RANKINGS` — The `GrowthRanking` wire values (`core`, `source`, `blend`) (0.60.0).
+- `GROWTH_REASONS` — The `GrowthReason` wire values: why a growth decision ended as it did (0.60.0).
+- `GROWTH_REFUSAL_REASONS` — The `GrowthRefusalReason` wire values (0.60.0).
+- `GROWTH_SETTINGS_FORMAT` — The format string of the interim growth settings file (`kgspin-growth-settings/1`).
+- `GROWTH_STEP_OPS` — Growth step -> the write op it makes under `grow` (fuzzy_alias: alias.grow, admitted: master.create).
 - `GROWTH_STEP_RULES` — Growth step -> the `BindingRule` its binding records (exact_alias, fuzzy_alias, grown_entity).
 - `GROWTH_STEPS` — The `GrowthStep` wire values in growth step order (exact_alias, fuzzy_alias, admitted, none).
-- `GrowthAdmissionRule` — Step 3's rules: the name has at least ``min_tokens`` tokens, or is a single token that is not a common word (when ``single_token_requires_uncommon``; the common-word list is blueprint's data, pinned here by ``common_words_hash``), and the entity takes part in at least ``min_relationships`` relationships.
-- `GrowthCandidate` — One master the adapter's candidate search returned for an entity. ``search_rank`` and ``search_score_ppm`` (the store's raw full-text score times 10^6, rounded; unbounded above) are recorded and never decide anything. ``grown_aliases`` are the aliases grown onto this master earlier in the same load; ``origin`` is ``grown`` for a master created earlier in the same load. Step 1 runs over ``canonical_name``, ``aliases`` and ``grown_aliases``.
-- `GrowthCandidateSet` — What the adapter hands the binder for one entity of a grown type: the entity (name as written, type, the declaration's type family), the master state the search ran against, and the candidates in canonical order ``(search_rank, master_id)``. Ranks run 1..n without gaps; a master appears once; every candidate is of ``type_family``. No candidates is a legal input (step 3 or 4).
-- `GrowthDecision` — The record of one entity of a grown type in one ingest, whichever step fired. ``decision_id`` is :func:`growth_decision_id`; build one with :meth:`seal`.
-- `GrowthEditOp` — Literal type of the growth-log op names (0.58.0).
-- `GrowthLogEntryRef` — The growth-log entry a step-2 or step-3 decision wrote: its op, its position (from 1) and the chain head at that position (the adapter's definition of a line's hash).
-- `GrowthMatchRule` — Step 2's general rule: the top candidate's score must reach ``threshold_ppm`` and beat the runner-up by at least ``margin_ppm``.
-- `GrowthShortNameRule` — Step 2's rule for a short name (at most ``max_tokens`` tokens, and at most ``max_chars`` characters when set): never looser than the general rule.
-- `GrowthStep` — Literal type (0.58.0): the growth step that decided an entity of a grown type.
-- `MASTER_CREATE_OP` — The growth-log op name of a step-3 new master (`master.create`; 0.58.0).
-- `master_growth_criteria_hash` — Full SHA-256 of the canonical criteria without ``criteria_hash`` and without ``None`` fields. The ONE rule.
-- `MASTER_GROWTH_FORMAT_VERSION` — The highest `format_version` of the growth criteria, candidate set and decision this reader knows.
+- `GrowthCandidate` — One master a candidate source returned for an entity.
+- `GrowthCandidateSet` — What a candidate source hands the binder for one offered entity: the entity (name as written, type, family), the master state the search ran against, the candidates in :func:`candidate_order_key` order with ``search_rank`` 1..n, and the holding-list counts of its would-be grown master (``held``; ``None`` = never held, or a source that keeps no holding list). A master appears once; every candidate is of ``type_family``; at most :data:`GROWTH_CANDIDATE_CEILING` candidates. No candidates is a legal input. ``score_scale`` is the source's declared scale (``CandidateSourceInfo.score_scale``): a candidate with a source score needs it, and its ``source_score_ppm`` must be :func:`source_score_ppm` of its raw ``source_score`` on it.
+- `GrowthDecision` — The record of one *due* entity in one binder call (an offered entity the curated ladder left unbound), whichever step fired. ``decision_id`` is :func:`growth_decision_id`; build one with :meth:`seal`.
+- `GrowthEditOp` — Literal type of the two growth write ops.
+- `GrowthInput` — The growth input of one binder call (format :data:`GROWTH_INPUT_FORMAT`): the document, its genre of record and one candidate set per offered entity, keyed by entity id (stored sorted by key). Every set names this document and one ``master_before``.
+- `GrowthLogEntryRef` — One entry of a source's growth log: its op, its position (from 1) and the chain head at that position (the source's definition of a line's hash). Used by the source's own log rows; a decision names no log entry.
+- `GrowthMode` — Literal type (0.60.0): a type's growth mode — `grow` binds and adds, `snap_only` binds to what exists, `off` runs no growth step.
+- `GrowthOutput` — The output block of one binder call (format :data:`GROWTH_OUTPUT_FORMAT`): where the settings came from (``artifact`` or ``file:<sha256>``), the source the call ran through (its name, when a source ran it), and the three lists a source appends to its growth log, each in ``seq`` order. A held row and a write never share a decision; a ``master.create`` carries its own makers and gets no observation; held rows all name one document.
+- `GrowthRanking` — Literal type (0.60.0): which score the match threshold and margin compare — core's, the candidate source's, or a blend.
+- `GrowthReason` — Literal type (0.60.0): the closed vocabulary of growth decision reasons.
+- `GrowthRefusalReason` — Literal type (0.60.0): the named refusals of the growth step and of a candidate source.
+- `GrowthRefused` — A named refusal of the growth step (:data:`GrowthRefusalReason`).
+- `GrowthStep` — Literal type: the growth step that decided an entity.
+- `GrowthWrite` — One write: an alias grown onto ``master_id`` (``alias.grow``) or a new master (``master.create``, whose id is the grown id of ``name`` under :data:`GROWN_AUTHORITY`).
+- `HeldEvidence` — The holding-list counts for one would-be grown master, from **prior** documents only (the document being bound never counts itself): documents naming it, their distinct genres (sorted) and, per maker, the documents where it had that maker (sorted by ``maker_id``).
+- `HeldRow` — One held name: evidence toward admitting ``would_be_id`` (the grown id of ``name``) in a later document.
+- `HOLD_MIN_RELATIONSHIPS` — The fixed hold rule: a name with fewer relationships in its document (1) is not held.
+- `MakerCount` — Documents in which a held name had this maker.
+- `MakerObservation` — The makers an exact or fuzzy alias decision saw for ``master_id`` (for the source's per-master maker index).
+- `MASTER_CREATE_OP` — The write op of a new grown master (`master.create`).
+- `MASTER_GROWTH_FORMAT_VERSION` — The `format_version` of the growth candidate set and decision (2); format 1 is refused.
+- `master_growth_settings_hash` — Full SHA-256 of the canonical ppm JSON of one type's resolved settings (``None`` fields dropped). ``0.85`` and ``0.850000`` give one hash. The ONE rule.
 - `MASTER_GROWTH_VALUES` — The `MasterGrowth` wire values (`off`, `on`).
 - `MasterGrowth` — Literal type of `IngestRequest.master_growth` (`off`, `on`) (0.58.0).
-- `MasterGrowthCriteria` — The criteria settings a grown type is decided under. Values are blueprint's data (placeholders until they are frozen); the shape is this. ``criteria_hash`` is :func:`master_growth_criteria_hash`; build one with :meth:`seal`.
-- `MasterStateRef` — The master state an entity was decided against: the base snapshot the load binds with (never ``@current``; it does not move during the load) plus the growth log's position and chain head. Position 0 = nothing grown yet; the head is set exactly when the position is above 0 (the :class:`~kgspin_interface.master_snapshot.MasterSnapshot` edit-log invariant). The growth log is the adapter's own, not blueprint's edit log.
+- `MasterGrowthSettings` — One type's resolved growth settings (thresholds in ppm). ``match`` is set unless ``off``; ``admission`` exactly under ``grow``. Read a bundle or settings-file record with :meth:`from_source`.
+- `MasterStateRef` — The master state an entity was decided against: the base snapshot the load binds with (never ``@current``; it does not move during the load) plus the source's growth log position and chain head. The log carries every op (writes, held rows, maker observations), so two different states never share one ref. Position 0 = nothing logged yet; the head is set exactly when the position is above 0.
+- `MATCH_MARGIN_PPM` — The fixed fuzzy-match margin in ppm (100000 = 0.10): top minus second must reach it.
+- `MatchSettings` — How close a variant must be to bind to an existing master: ``threshold_ppm`` (the documented ``match.threshold``), the ``ranking`` whose score the threshold and the fixed margin compare, ``blend_weight_ppm`` (set exactly under ``blend``: the source score's share) and ``maker_must_agree`` (a candidate whose known makers share none with the name's makers is not eligible).
 - `PPM` — One whole in parts per million (1000000): every growth score and threshold is an integer in 0..PPM.
-- `TypeGrowthDeclaration` — One type's growth block, as the binder reads it from blueprint's binding-service declaration. ``mode`` absent = ``curated``. A ``grown`` type names its criteria and its type family (candidates are drawn from the same family, not necessarily the same sub-type). ``person_type`` is the declaration's own flag: whether person growth is allowed is blueprint's registry data, never decided here.
+- `rank_candidates` — ``candidates`` in :func:`candidate_order_key` order with ``search_rank`` set to 1..n. Refuses ``candidate_overflow`` above :data:`GROWTH_CANDIDATE_CEILING` (never cuts).
+- `RankingUsed` — Literal type (0.60.0): the ranking a decision used (`core`, `source`, `blend`, or `core_fallback` when a candidate had no source score).
+- `resolve_master_growth` — ``{type: MasterGrowthSettings}`` for one document's genre. ``source`` maps each type to ``{"master_growth": <record>, "master_growth_by_genre": {<genre>: <record>}}`` (the compiled slice: :func:`growth_settings_types` of a settings file). A genre record replaces the base record whole; a type with neither is ``off``. Every record is read, used or not. Refuses ``genre_missing`` for no genre, and ``settings_refused`` for an unknown key, an out-of-range value, ``authority`` in a genre record, or (when ``genres_of_record`` is given) a genre key that is not of record. The ONE resolution rule.
+- `SHORT_NAME_MAX_TOKENS` — A name of at most this many tokens (1) binds only by an exact name (0.60.0).
+- `type_family_of` — The type's family: its one parent in the compiled artifact's ``ontology.children_by_parent`` (a parent that lists itself is its own family). A type with no parent, or with more than one, is refused (``growth_refused``). Core and every source call this; nothing else names a family.
 
 ### `kgspin_interface.master_promotion`
 

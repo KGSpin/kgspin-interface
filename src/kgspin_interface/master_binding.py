@@ -74,17 +74,20 @@ a type no authority covers is ``unmastered:out_of_coverage``."""
 BindingRule = Literal[
     "identity_key", "exact_alias", "normalized_name", "fuzzy_alias", "grown_entity"]
 """The ladder rung that decided a ``bound`` entity: (i) identity key, (ii) exact
-alias, (iii) normalized name. 0.58.0 (grown types only): (iv) ``fuzzy_alias``,
-the name was grown onto a master as an alias (growth step 2), and (v) ``grown_entity``, a
-master was created from the name (growth step 3). See :mod:`kgspin_interface.master_growth`."""
+alias, (iii) normalized name. 0.58.0 (the growth step): (iv) ``fuzzy_alias``,
+the name was bound to a master as a variant (and, under ``grow``, grown onto it as an alias),
+and (v) ``grown_entity``, a master was created from the name. See
+:mod:`kgspin_interface.master_growth`."""
 
 DiscriminatorRule = Literal["flagged_parent", "declared_attribute", "source_document"]
 """Which rule produced a provisional key's discriminator, in precedence order."""
 
-EvidenceSource = Literal["structured_field", "text", "protagonist", "alias", "normalized"]
+EvidenceSource = Literal[
+    "structured_field", "text", "protagonist", "alias", "normalized", "growth"]
 """Where a piece of binding evidence came from: a document structured field, an
-identifier match recorded in the text, the run's protagonist identity, or the
-entity's own surface matched against an alias / a normalized name."""
+identifier match recorded in the text, the run's protagonist identity, the
+entity's own surface matched against an alias / a normalized name, or (0.60.0) the growth
+step (see :mod:`kgspin_interface.master_growth`)."""
 
 IdentityStatus = Literal["mastered", "provisional"]
 """``provisional`` for every state but ``bound``. Readers never present it as mastered."""

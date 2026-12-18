@@ -412,9 +412,10 @@ def test_drift_names_the_field() -> None:
         compiled_lists_field_sets(["Bundle"])
 
 
-def test_master_contract_digest_unchanged_from_0_58_0() -> None:
+def test_master_contract_digest_pinned_at_060() -> None:
+    # 0.59.x kept the 0.58.0 digest (22a2df3d...); 0.60.0 moves it once, for growth format 2
     assert MASTER_CONTRACT_DIGEST == (
-        "22a2df3d85f580cf17735a98b3539ed23d628022f48e7eb9be3062a35ef14293"
+        "5d227dab1fd87aaea812b61a0c3003a981cefeeed178fca554103076261ea5f1"
     )
 
 

@@ -83,9 +83,10 @@ retirement history. Source of truth:
   schema-version belongs to the tools that write the YAML and is
   documented here for completeness.
 
-> **Data versions are not axes.** `MasterGrowthCriteria.version` (0.58.0) is a
-> data version set by blueprint for the growth criteria it publishes (pinned by
-> `criteria_hash`), not a new constant axis in `version.py`.
+> **Format versions are not axes.** `MASTER_GROWTH_FORMAT_VERSION` (`2` since 0.60.0)
+> gates the growth decision and candidate set shapes, and the settings, input and output
+> formats carry their own names (`kgspin-growth-settings/1` and the like). They are format
+> gates on single shapes, not new constant axes in `version.py`.
 
 > **A threshold on an existing axis is not an axis.** `ORIGINS_REQUIRED_FROM_SCHEMA` (`6.3.47`,
 > 0.59.0) in `compiled_lists.py` names the `bundle_schema_version` from which a

@@ -28,7 +28,6 @@ import types as _types
 
 from kgspin_interface import (  # noqa: F401
     ALIAS_GROW_OP,
-    AUTHORITY_MODES,
     BINDING_BASES,
     BINDING_ROLES,
     BINDING_RULES,
@@ -37,7 +36,6 @@ from kgspin_interface import (  # noqa: F401
     CHUNK_FORMAT_VERSION,
     COMPILED_LISTS_CONTRACT_DIGEST,
     COMPILED_LISTS_MODELS,
-    CURATED_AUTHORITY_MODE,
     DISCRIMINATOR_RULES,
     DOCUMENT_FETCHER_CONTRACT_VERSION,
     DOMAIN_ONTOLOGY_FIELD,
@@ -56,11 +54,21 @@ from kgspin_interface import (  # noqa: F401
     GOLD_SCHEMA_CURRENT,
     GOLD_SCHEMA_VERSIONS,
     GROWN_ALIAS_KIND,
-    GROWN_AUTHORITY_MODE,
+    GROWN_AUTHORITY,
+    GROWTH_CANDIDATE_CEILING,
     GROWTH_EDIT_OPS,
+    GROWTH_INPUT_FORMAT,
+    GROWTH_LOG_OPS,
+    GROWTH_MODES,
+    GROWTH_OUTPUT_FORMAT,
+    GROWTH_RANKINGS,
+    GROWTH_REASONS,
+    GROWTH_REFUSAL_REASONS,
+    GROWTH_SETTINGS_FORMAT,
     GROWTH_STEP_OPS,
     GROWTH_STEP_RULES,
     GROWTH_STEPS,
+    HOLD_MIN_RELATIONSHIPS,
     IDENTITY_STATUSES,
     INSTALLATION_CONFIG_SCHEMA,
     INSTALLATION_CONFIG_SCHEMA_V1,
@@ -76,6 +84,7 @@ from kgspin_interface import (  # noqa: F401
     MASTER_GROWTH_VALUES,
     MASTER_SNAPSHOT_FORMAT_VERSION,
     MASTER_VERSION_CURRENT_POINTER,
+    MATCH_MARGIN_PPM,
     METADATA_BASES,
     NATIVE_TUNABLE_NAMES,
     NATIVE_TUNABLES,
@@ -94,11 +103,14 @@ from kgspin_interface import (  # noqa: F401
     SCORE_KINDS,
     SECTIONS_WITH_CORE_READER,
     SELF_REF_TYPE,
+    SHORT_NAME_MAX_TOKENS,
     SOURCE_LINK_FORMAT_VERSION,
     SPAN_BASES,
     TARGET_KINDS,
     UNPLACED_ORDINAL,
     UNTYPED_COMPACT,
+    AdmissionSettings,
+    AdmissionTest,
     AffectedDocument,
     AgenticAnalystExtractorConfig,
     AgenticFlashExtractorConfig,
@@ -109,7 +121,6 @@ from kgspin_interface import (  # noqa: F401
     AssertionPolarity,
     AssertionQuantification,
     AssertionSemantics,
-    AuthorityMode,
     BackendFactory,
     BackendResult,
     BasePlugin,
@@ -122,8 +133,11 @@ from kgspin_interface import (  # noqa: F401
     BindingState,
     BundleCompiledMetadata,
     BundleSourceYamlMetadata,
+    CandidateLookup,
     CandidateOrigin,
     CandidateScore,
+    CandidateSourceInfo,
+    CandidateStore,
     Chunk,
     CommonNounRoles,
     CompiledArtifact,
@@ -206,15 +220,22 @@ from kgspin_interface import (  # noqa: F401
     GroundTruthSet,
     GrowLiveSSEEvent,
     GrowStage,
-    GrowthAdmissionRule,
     GrowthCandidate,
     GrowthCandidateSet,
     GrowthDecision,
     GrowthEditOp,
+    GrowthInput,
     GrowthLogEntryRef,
-    GrowthMatchRule,
-    GrowthShortNameRule,
+    GrowthMode,
+    GrowthOutput,
+    GrowthRanking,
+    GrowthReason,
+    GrowthRefusalReason,
+    GrowthRefused,
     GrowthStep,
+    GrowthWrite,
+    HeldEvidence,
+    HeldRow,
     HierarchyDeclaration,
     HttpsPointer,
     IdentifierMatch,
@@ -242,6 +263,8 @@ from kgspin_interface import (  # noqa: F401
     LLMAliasRecord,
     LLMAliasResolver,
     MainEntityDeclarationSubtype,
+    MakerCount,
+    MakerObservation,
     MalformedArtifactError,
     MasterAliasChange,
     MasterBinding,
@@ -249,12 +272,13 @@ from kgspin_interface import (  # noqa: F401
     MasterDiff,
     MasterDiffImpact,
     MasterGrowth,
-    MasterGrowthCriteria,
+    MasterGrowthSettings,
     MasterSetRef,
     MasterSnapshot,
     MasterSourceProgram,
     MasterSourceRef,
     MasterStateRef,
+    MatchSettings,
     Mention,
     MentionIncidence,
     MentionOccurrence,
@@ -294,6 +318,7 @@ from kgspin_interface import (  # noqa: F401
     ProvenanceStamp,
     ProvenanceTriple,
     ProvisionalKey,
+    RankingUsed,
     RawDocKey,
     ReadOnlyResourceRegistry,
     ReadWriteResourceRegistry,
@@ -314,6 +339,7 @@ from kgspin_interface import (  # noqa: F401
     RuleProvenanceSummary,
     S3Pointer,
     ScoreKind,
+    ScoreScale,
     SectionDisposition,
     SectionSpec,
     SelectivityTypes,
@@ -321,6 +347,7 @@ from kgspin_interface import (  # noqa: F401
     SidecarMissing,
     SieveRoleSpec,
     SieveRoleTypes,
+    SourceCapability,
     SourceDocumentMetadata,
     SourceInfo,
     SourceKind,
@@ -345,7 +372,6 @@ from kgspin_interface import (  # noqa: F401
     TuningRunStatus,
     TypeClassificationOutput,
     TypeFamilies,
-    TypeGrowthDeclaration,
     TypeMetadataContainer,
     TypePromotion,
     TypePromotionRule,
@@ -363,6 +389,7 @@ from kgspin_interface import (  # noqa: F401
     bundle_compiled_id,
     bundle_source_id,
     cancelled_values,
+    candidate_order_key,
     canonical_json_bytes,
     canonical_json_hash,
     check_impact_against_diff,
@@ -386,7 +413,6 @@ from kgspin_interface import (  # noqa: F401
     fetcher_id,
     graph_backend_id,
     grown_master_id,
-    growth_decision_criteria_conflict,
     growth_decision_id,
     growth_decision_input_conflict,
     installation_config_id,
@@ -400,7 +426,7 @@ from kgspin_interface import (  # noqa: F401
     master_binding_link_decision,
     master_contract_field_sets,
     master_diff_id,
-    master_growth_criteria_hash,
+    master_growth_settings_hash,
     master_set_export_hash,
     master_snapshot,
     master_snapshot_id,
@@ -419,6 +445,7 @@ from kgspin_interface import (  # noqa: F401
     prompt_template_id,
     provisional_id,
     provisional_local_id,
+    rank_candidates,
     raw_name_of,
     read_bundle_compiled_lists,
     read_compiled_artifact,
@@ -427,12 +454,15 @@ from kgspin_interface import (  # noqa: F401
     read_gold,
     read_lists_mapping,
     resolve_extractor_tag,
+    resolve_master_growth,
     scope_key,
     serialize_gated,
     sha256_file,
     sha256_hex,
     source_kind,
+    source_score_ppm,
     tuning_run_id,
+    type_family_of,
     typed_metadata,
     undeclared_tunables,
     validate_bundle_regex,
@@ -612,43 +642,88 @@ DOCS: dict[str, str] = {
     "ListEntryType": (
         "Literal type: the entry type of a declared list field (`words`, `pattern`, `legal_form`)."
     ),
-    # -- master growth at ingest (0.58.0) -----------------------------------
+    # -- master growth at ingest (0.58.0; format 2 in 0.60.0) --------------
     'ALIAS_GROW_OP': (
-        'The growth-log op name of a step-2 alias (`alias.grow`; 0.58.0).'
+        'The write op of an alias grown onto an existing master (`alias.grow`).'
     ),
     'MASTER_CREATE_OP': (
-        'The growth-log op name of a step-3 new master (`master.create`; 0.58.0).'
+        'The write op of a new grown master (`master.create`).'
     ),
     'GROWTH_EDIT_OPS': (
-        'The growth-log op names (`alias.grow`, `master.create`) blueprint and the adapter mirror '
-        '(0.58.0).'
+        'The two write ops of a growth output block (`alias.grow`, `master.create`).'
     ),
     'GrowthEditOp': (
-        'Literal type of the growth-log op names (0.58.0).'
+        'Literal type of the two growth write ops.'
     ),
-    'AUTHORITY_MODES': (
-        'The `AuthorityMode` wire values (`curated`, `grown`) (0.58.0).'
+    'GROWTH_LOG_OPS': (
+        "The ops a candidate source's growth log appends (`alias.grow`, `master.create`, "
+        "`held`, `maker.observe`) (0.60.0)."
     ),
-    'AuthorityMode': (
-        "Literal type (0.58.0): how a type's master data is kept — `curated` (default) or "
-        "`grown` at ingest."
+    'GROWTH_MODES': (
+        'The `GrowthMode` wire values (`grow`, `snap_only`, `off`) (0.60.0).'
     ),
-    'CURATED_AUTHORITY_MODE': (
-        'The default authority mode (`curated`): masters come only from sources and the edit log '
-        'of record.'
+    'GrowthMode': (
+        "Literal type (0.60.0): a type's growth mode — `grow` binds and adds, `snap_only` binds "
+        "to what exists, `off` runs no growth step."
     ),
-    'GROWN_AUTHORITY_MODE': (
-        'The authority mode (`grown`) under which aliases and masters are grown at ingest.'
+    'GROWTH_RANKINGS': (
+        'The `GrowthRanking` wire values (`core`, `source`, `blend`) (0.60.0).'
+    ),
+    'GrowthRanking': (
+        "Literal type (0.60.0): which score the match threshold and margin compare — core's, "
+        "the candidate source's, or a blend."
+    ),
+    'RankingUsed': (
+        'Literal type (0.60.0): the ranking a decision used (`core`, `source`, `blend`, or '
+        '`core_fallback` when a candidate had no source score).'
+    ),
+    'GROWTH_REASONS': (
+        "The `GrowthReason` wire values: why a growth decision ended as it did (0.60.0)."
+    ),
+    'GrowthReason': (
+        'Literal type (0.60.0): the closed vocabulary of growth decision reasons.'
+    ),
+    'GROWTH_REFUSAL_REASONS': (
+        'The `GrowthRefusalReason` wire values (0.60.0).'
+    ),
+    'GrowthRefusalReason': (
+        'Literal type (0.60.0): the named refusals of the growth step and of a candidate source.'
+    ),
+    'GROWN_AUTHORITY': (
+        'The authority (id prefix) of every grown master, fixed per type (`grown`) (0.60.0).'
+    ),
+    'MATCH_MARGIN_PPM': (
+        'The fixed fuzzy-match margin in ppm (100000 = 0.10): top minus second must reach it.'
+    ),
+    'SHORT_NAME_MAX_TOKENS': (
+        'A name of at most this many tokens (1) binds only by an exact name (0.60.0).'
+    ),
+    'HOLD_MIN_RELATIONSHIPS': (
+        'The fixed hold rule: a name with fewer relationships in its document (1) is not held.'
+    ),
+    'GROWTH_CANDIDATE_CEILING': (
+        'The most candidates one set may hold (128); above it a source refuses '
+        '`candidate_overflow`, never truncates (0.60.0).'
+    ),
+    'GROWTH_INPUT_FORMAT': (
+        'The format string of a binder call\'s growth input (`kgspin-core-growth-input/1`).'
+    ),
+    'GROWTH_OUTPUT_FORMAT': (
+        'The format string of a binder call\'s growth output block '
+        '(`kgspin-core-growth-output/1`).'
+    ),
+    'GROWTH_SETTINGS_FORMAT': (
+        'The format string of the interim growth settings file (`kgspin-growth-settings/1`).'
     ),
     'GROWTH_STEPS': (
         'The `GrowthStep` wire values in growth step order (exact_alias, fuzzy_alias, admitted, '
         'none).'
     ),
     'GrowthStep': (
-        'Literal type (0.58.0): the growth step that decided an entity of a grown type.'
+        'Literal type: the growth step that decided an entity.'
     ),
     'GROWN_ALIAS_KIND': (
-        'The alias kind (`grown`) of an alias added by growth step 2; never an identity kind.'
+        'The alias kind (`grown`) of an alias added by `alias.grow`; never an identity kind.'
     ),
     'MasterGrowth': (
         'Literal type of `IngestRequest.master_growth` (`off`, `on`) (0.58.0).'
@@ -657,27 +732,30 @@ DOCS: dict[str, str] = {
         'The `MasterGrowth` wire values (`off`, `on`).'
     ),
     'MASTER_GROWTH_FORMAT_VERSION': (
-        'The highest `format_version` of the growth criteria, candidate set and decision this '
-        'reader knows.'
+        'The `format_version` of the growth candidate set and decision (2); format 1 is refused.'
     ),
     'PPM': (
         'One whole in parts per million (1000000): every growth score and threshold is an integer '
         'in 0..PPM.'
     ),
     'CandidateOrigin': (
-        'Literal type: where a growth candidate comes from — the base `snapshot`, or `grown` '
-        'earlier in the same load.'
+        'Literal type: where a growth candidate comes from — the base `snapshot`, `grown` by an '
+        'earlier document, or (core only) admitted earlier in the same `document`.'
     ),
     'CANDIDATE_ORIGINS': (
-        'The `CandidateOrigin` wire values (`snapshot`, `grown`).'
+        'The `CandidateOrigin` wire values (`snapshot`, `grown`, `document`).'
     ),
     'GROWTH_STEP_RULES': (
         'Growth step -> the `BindingRule` its binding records (exact_alias, fuzzy_alias, '
         'grown_entity).'
     ),
     'GROWTH_STEP_OPS': (
-        'Growth step -> the growth-log op it writes (fuzzy_alias: alias.grow, admitted: '
+        'Growth step -> the write op it makes under `grow` (fuzzy_alias: alias.grow, admitted: '
         'master.create).'
+    ),
+    'SourceCapability': (
+        'Literal type (0.60.0): what a candidate source can do — `lookup` (level 1) or '
+        '`lookup_and_store` (level 2).'
     ),
     # -- master binding -----------------------------------------------------
     "AMBIGUOUS": "Binding state: more than one master matched the entity (`master_binding`).",
@@ -1033,41 +1111,71 @@ __all__ = [
     "compiled_lists_record_of",
     "read_bundle_compiled_lists",
     "source_kind",
+    "AdmissionSettings",
+    "AdmissionTest",
+    "CandidateLookup",
+    "CandidateSourceInfo",
+    "CandidateStore",
+    "GROWN_AUTHORITY",
+    "GROWTH_CANDIDATE_CEILING",
+    "GROWTH_INPUT_FORMAT",
+    "GROWTH_LOG_OPS",
+    "GROWTH_MODES",
+    "GROWTH_OUTPUT_FORMAT",
+    "GROWTH_RANKINGS",
+    "GROWTH_REASONS",
+    "GROWTH_REFUSAL_REASONS",
+    "GROWTH_SETTINGS_FORMAT",
+    "GrowthInput",
+    "GrowthMode",
+    "GrowthOutput",
+    "GrowthRanking",
+    "GrowthReason",
+    "GrowthRefusalReason",
+    "GrowthRefused",
+    "GrowthWrite",
+    "HOLD_MIN_RELATIONSHIPS",
+    "HeldEvidence",
+    "HeldRow",
+    "MATCH_MARGIN_PPM",
+    "MakerCount",
+    "MakerObservation",
+    "MasterGrowthSettings",
+    "MatchSettings",
+    "RankingUsed",
+    "SHORT_NAME_MAX_TOKENS",
+    "ScoreScale",
+    "SourceCapability",
+    "candidate_order_key",
+    "master_growth_settings_hash",
+    "rank_candidates",
+    "resolve_master_growth",
+    "source_score_ppm",
+    "type_family_of",
     "ALIAS_GROW_OP",
-    "AUTHORITY_MODES",
-    "AuthorityMode",
     "CANDIDATE_ORIGINS",
-    "CURATED_AUTHORITY_MODE",
     "CandidateOrigin",
     "CandidateScore",
     "GROWN_ALIAS_KIND",
-    "GROWN_AUTHORITY_MODE",
     "GROWTH_EDIT_OPS",
     "GROWTH_STEPS",
     "GROWTH_STEP_OPS",
     "GROWTH_STEP_RULES",
-    "GrowthAdmissionRule",
     "GrowthCandidate",
     "GrowthCandidateSet",
     "GrowthDecision",
     "GrowthEditOp",
     "GrowthLogEntryRef",
-    "GrowthMatchRule",
-    "GrowthShortNameRule",
     "GrowthStep",
     "MASTER_CREATE_OP",
     "MASTER_GROWTH_FORMAT_VERSION",
     "MASTER_GROWTH_VALUES",
     "MasterGrowth",
-    "MasterGrowthCriteria",
     "MasterStateRef",
     "PPM",
-    "TypeGrowthDeclaration",
-    "growth_decision_criteria_conflict",
     "growth_decision_id",
     "growth_decision_input_conflict",
     "grown_master_id",
-    "master_growth_criteria_hash",
     "AMBIGUOUS",
     "AffectedDocument",
     "AgenticAnalystExtractorConfig",

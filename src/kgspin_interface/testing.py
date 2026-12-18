@@ -28,7 +28,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+import unicodedata
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import ValidationError
@@ -43,6 +44,7 @@ from kgspin_interface.graph_store import (
     GraphWithProvenance,
     SpanStatus,
 )
+from kgspin_interface.master_growth import GROWTH_CANDIDATE_CEILING as _CEILING
 from kgspin_interface.source_links import (
     Chunk,
     LinkScope,
@@ -693,16 +695,19 @@ class FixtureBinder:
     - ``binding_other_version``: report the right version but stamp another on the bindings
       (→ ``binder_version_mismatch`` via :func:`~kgspin_interface.ingest.ingest_binding_conflict`).
 
-    0.58.0: ``declarations`` (type -> :class:`~kgspin_interface.master_growth.
-    TypeGrowthDeclaration`) turns on the grown path for the ``grown`` types, decided under
-    ``criteria`` (default :func:`fixture_growth_criteria`). The store passes a growth context
-    (candidate search, master state, growth-log writes; see :class:`InMemoryIngest`). Every
-    entity of a grown type gets a record, overriding ``assignments``: step 1 binds when the
-    name as written equals one candidate's canonical name or (grown) alias; under growth
-    ``on`` the next steps follow the ``growth`` SCRIPT (name as written -> ``fuzzy_alias`` /
-    ``admitted`` / ``ambiguous`` / ``none``; unscripted = ``none``), with fixed stand-in scores.
-    The fake does no matching: scores are constants and the script decides. Under ``off`` a
-    non-exact name is ``unmastered:no_match`` and no growth decision is written.
+    0.60.0: ``growth_settings`` (type -> resolved
+    :class:`~kgspin_interface.master_growth.MasterGrowthSettings`) turns on the growth path for
+    the types whose mode is not ``off``; each type's family is
+    :func:`~kgspin_interface.master_growth.type_family_of` over ``artifact`` (default
+    :func:`fixture_growth_artifact`). The store passes one growth call per document (its
+    candidate source, whether growth is ``on``, the document's genre); the binder looks every
+    entity of a growing type up, records one format-2 decision per entity, and leaves the
+    call's output block (writes, held rows, observations) for the store to apply. The fake
+    does no matching beyond an exact name: step 1 binds when the name equals (under
+    :func:`~kgspin_interface.master_binding.raw_name_of`) one candidate's name; the next steps
+    follow the ``growth`` SCRIPT (name as written -> ``fuzzy_alias`` / ``admitted`` /
+    ``ambiguous`` / ``held`` / ``none``; unscripted = ``none``) with fixed stand-in scores.
+    Under growth ``off`` (a frozen reload) only snapshot names bind and no decision is written.
     """
 
     OTHER_VERSION = "0" * 64
@@ -710,22 +715,23 @@ class FixtureBinder:
     def __init__(self, assignments: Mapping[str, str | None] | None = None, *,
                  mode: FixtureBinderMode = "normal",
                  binding_service_hash: str | None = None,
-                 declarations: Mapping[str, Any] | None = None,
+                 growth_settings: Mapping[str, Any] | None = None,
                  growth: Mapping[str, str] | None = None,
-                 criteria: Any = None) -> None:
+                 artifact: Mapping[str, Any] | None = None) -> None:
         self.assignments = dict(assignments if assignments is not None
                                 else {"obj-0002": FIXTURE_MASTER_ID})
         self.mode = mode
         self.binding_service_hash = binding_service_hash
-        self.declarations = None if declarations is None else dict(declarations)
+        self.growth_settings = None if growth_settings is None else dict(growth_settings)
         self.growth = dict(growth or {})
-        self.criteria = criteria
+        self.artifact = dict(artifact) if artifact is not None else fixture_growth_artifact()
         self.calls: list[tuple[str, str]] = []
 
     def grown_types(self) -> dict[str, Any]:
-        """0.58.0: the declarations of the ``grown`` types (empty without declarations)."""
-        return {t: d for t, d in sorted((self.declarations or {}).items())
-                if d.mode == "grown"}
+        """0.60.0: the settings of the types whose mode is not ``off`` (empty without
+        settings)."""
+        return {t: s for t, s in sorted((self.growth_settings or {}).items())
+                if s.mode != "off"}
 
     def bind(self, document: Any, master_version: str,
              growth: Any = None) -> tuple[str, dict[str, Any]]:
@@ -779,16 +785,31 @@ class FixtureBinder:
             out[eid] = BindingRecord(ledger_event_id=event, binding=binding,
                                      char_start=span[0], char_end=span[1])
         if growth is not None:
-            grown = self.grown_types()
-            for entity in sorted(document.entities, key=lambda e: e.entity_id):
-                if entity.entity_type in grown:
-                    out[entity.entity_id] = self._bind_grown(
-                        document, entity, grown[entity.entity_type], growth, stamped)
+            self._bind_growing(document, growth, stamped, out)
         return reported, out
 
-    def _bind_grown(self, document: Any, entity: Any, declaration: Any, growth: Any,
-                    stamped: str) -> Any:
-        """0.58.0: one entity of a grown type (see the class docstring). Scripted, no scoring."""
+    def _bind_growing(self, document: Any, call: Any, stamped: str,
+                      out: dict[str, Any]) -> None:
+        """0.60.0: every entity of a growing type, in entity-id order (see the class
+        docstring); under growth ``on`` the call's output block is set."""
+        from kgspin_interface.master_growth import GrowthOutput
+
+        grown = self.grown_types()
+        writes: list[Any] = []
+        held: list[Any] = []
+        entities = sorted((e for e in document.entities if e.entity_type in grown),
+                          key=lambda e: e.entity_id)
+        for seq, entity in enumerate(entities, start=1):
+            out[entity.entity_id] = self._bind_grown(
+                document, entity, grown[entity.entity_type], call, stamped, seq, writes, held)
+        if call.growing:
+            call.output = GrowthOutput(settings_source="artifact",
+                                       source=call.source.describe().name,
+                                       writes=tuple(writes), held=tuple(held))
+
+    def _bind_grown(self, document: Any, entity: Any, settings: Any, call: Any, stamped: str,
+                    seq: int, writes: list[Any], held: list[Any]) -> Any:
+        """0.60.0: one entity of a growing type (see the class docstring). Scripted."""
         from kgspin_interface.ingest import BindingRecord
         from kgspin_interface.master_binding import (
             BindingCandidate,
@@ -798,39 +819,64 @@ class FixtureBinder:
             raw_name_of,
         )
         from kgspin_interface.master_growth import (
-            ALIAS_GROW_OP,
+            AMBIGUOUS_REASONS,
+            GROWN_AUTHORITY,
+            GROWTH_STEP_OPS,
+            HOLD_MIN_RELATIONSHIPS,
             MASTER_CREATE_OP,
             PPM,
+            AdmissionTest,
             CandidateScore,
             GrowthDecision,
-            GrowthLogEntryRef,
+            GrowthWrite,
+            HeldRow,
+            grown_master_id,
+            master_growth_settings_hash,
+            type_family_of,
         )
 
-        criteria = self.criteria if self.criteria is not None else fixture_growth_criteria()
-        cset = growth.candidates(document.doc_id, entity, declaration.type_family)
-        name = cset.name
-        before = growth.current()
-        exact = [c for c in cset.candidates if name in c.names]
-        script = self.growth.get(name, "none") if growth.growing else "none"
+        family = type_family_of(self.artifact, entity.entity_type)
+        found = call.source.lookup(entity.name, entity.entity_type, family,
+                                   doc_id=document.doc_id)
+        name = unicodedata.normalize("NFC", entity.name)
+        if call.growing:
+            pool = list(found)
+            names_of: Any = lambda c: c.names  # noqa: E731
+        else:  # a frozen reload reads the snapshot's own names only
+            pool = [c for c in found if c.origin == "snapshot"]
+            names_of = lambda c: {c.canonical_name, *c.aliases}  # noqa: E731
+        exact = [c for c in pool if raw_name_of(name) in {raw_name_of(n) for n in names_of(c)}]
+        script = self.growth.get(name, "none") if call.growing else "none"
         top: dict[str, int] = {}
         if exact:
-            step = "exact_alias" if len(exact) == 1 else "none"
+            step, reason = ("exact_alias", "exact_alias") if len(exact) == 1 else (
+                "none", "ambiguous_tie")
             top = {c.master_id: PPM for c in exact}
-        elif script == "fuzzy_alias" and cset.candidates:
-            step, top = "fuzzy_alias", {cset.candidates[0].master_id: 900_000}
-        elif script == "ambiguous" and len(cset.candidates) >= 2:
-            step = "none"
-            top = {c.master_id: 900_000 for c in cset.candidates[:2]}
+        elif script == "fuzzy_alias" and pool:
+            step, reason, top = "fuzzy_alias", "fuzzy_alias", {pool[0].master_id: 900_000}
+        elif script == "ambiguous" and len(pool) >= 2:
+            step, reason = "none", "ambiguous_tie"
+            top = {c.master_id: 900_000 for c in pool[:2]}
+        elif script == "admitted" and settings.mode == "grow":
+            step, reason = "admitted", "admitted"
         elif script == "admitted":
-            step = "admitted"
+            step, reason = "none", "snap_only"
+        elif script == "held":
+            step, reason = "none", "admission_held"
         else:
-            step = "none"
-        floor = 300_000 if step in ("admitted", "none") and not top else 400_000
-        scores = tuple(CandidateScore(master_id=c.master_id,
-                                      token_overlap_ppm=top.get(c.master_id, floor),
-                                      edit_similarity_ppm=top.get(c.master_id, floor),
-                                      score_ppm=top.get(c.master_id, floor),
-                                      search_rank=c.search_rank) for c in cset.candidates)
+            step, reason = "none", "snap_only" if settings.mode == "snap_only" \
+                else "admission_refused"
+        floor = 300_000 if not top else 400_000
+        def matched(c: Any) -> str:
+            return str(next((n for n in sorted(names_of(c))
+                             if raw_name_of(n) == raw_name_of(name)), c.canonical_name))
+
+        scores = tuple(CandidateScore(
+            master_id=c.master_id, origin=c.origin, matched_name=matched(c),
+            token_overlap_ppm=top.get(c.master_id, floor),
+            edit_similarity_ppm=top.get(c.master_id, floor),
+            score_ppm=top.get(c.master_id, floor), used_ppm=top.get(c.master_id, floor),
+            search_rank=c.search_rank) for c in pool)
         start = (document.text or "").find(entity.name)
         span = (start, start + len(entity.name)) if start >= 0 else (None, None)
         event = "bind-" + hashlib.sha256(json.dumps(
@@ -839,31 +885,15 @@ class FixtureBinder:
                   "coverage_version": "c1", "snapshot_version": "s1", "master_version": stamped}
         provisional = ProvisionalKey(raw_name=raw_name_of(name), discriminator=document.doc_id,
                                      discriminator_rule="source_document")
-        entry = None
-        if step == "exact_alias":
-            resulting = exact[0].master_id
-            binding = MasterBinding(state="bound", master_id=resulting, rule="exact_alias",
-                                    **common)
-        elif step == "fuzzy_alias":
-            resulting = cset.candidates[0].master_id
-            after = growth.write(ALIAS_GROW_OP, {"master_id": resulting, "alias": name,
-                                                 "entity_type": entity.entity_type})
-            entry = GrowthLogEntryRef(op=ALIAS_GROW_OP, position=after.growth_log_position,
-                                      line_sha256=after.growth_log_head)
-            binding = MasterBinding(state="bound", master_id=resulting, rule="fuzzy_alias",
-                                    **common)
-        elif step == "admitted":
-            from kgspin_interface.master_growth import grown_master_id
-
-            resulting = grown_master_id(FIXTURE_GROWN_AUTHORITY, declaration.type_family, name)
-            after = growth.write(MASTER_CREATE_OP, {"master_id": resulting,
-                                                    "canonical_name": name,
-                                                    "entity_type": entity.entity_type})
-            entry = GrowthLogEntryRef(op=MASTER_CREATE_OP, position=after.growth_log_position,
-                                      line_sha256=after.growth_log_head)
-            binding = MasterBinding(state="bound", master_id=resulting, rule="grown_entity",
-                                    **common)
-        elif top:
+        bound_to = {"exact_alias": exact[0].master_id if exact else None,
+                    "fuzzy_alias": pool[0].master_id if pool else None,
+                    "admitted": grown_master_id(GROWN_AUTHORITY, family, name)}.get(step)
+        if bound_to is not None:
+            resulting = bound_to
+            rule = {"exact_alias": "exact_alias", "fuzzy_alias": "fuzzy_alias",
+                    "admitted": "grown_entity"}[step]
+            binding = MasterBinding(state="bound", master_id=resulting, rule=rule, **common)
+        elif reason in AMBIGUOUS_REASONS:
             resulting = provisional_id(entity.entity_type, provisional)
             rule = "exact_alias" if exact else "fuzzy_alias"
             binding = MasterBinding(
@@ -875,14 +905,41 @@ class FixtureBinder:
             binding = MasterBinding(state="unmastered:no_match", provisional=provisional,
                                     **common)
         decision = None
-        if growth.growing:
+        if call.growing:
+            tests: tuple[Any, ...] = ()
+            if step == "admitted":
+                admission = settings.admission
+                tests = tuple(AdmissionTest(test=t, required=getattr(admission, t),
+                                            observed=getattr(admission, t), passed=True)
+                              for t in ("min_documents", "min_genres",
+                                        "min_same_maker_documents"))
+            elif reason in ("admission_held", "admission_refused"):
+                hold_met = reason == "admission_held"
+                tests = (AdmissionTest(test="min_relationships",
+                                       required=HOLD_MIN_RELATIONSHIPS, observed=int(hold_met),
+                                       passed=hold_met),)
+            op = GROWTH_STEP_OPS.get(step) if settings.mode == "grow" else None
             decision = GrowthDecision.seal(
-                doc_id=document.doc_id, entity_id=entity.entity_id, name=name,
-                entity_type=entity.entity_type, step=step, state=binding.state,
-                candidates=scores, criteria_name=criteria.name,
-                criteria_version=criteria.version, criteria_hash=criteria.criteria_hash,
-                master_before=before, master_after=growth.current(), resulting_id=resulting,
-                growth_log_entry=entry, reason=f"fixture-growth:{script}")
+                doc_id=document.doc_id, entity_id=entity.entity_id, seq=seq, name=name,
+                entity_type=entity.entity_type, type_family=family, genre=call.genre,
+                mode=settings.mode, step=step, state=binding.state, op=op, makers=(),
+                candidates=scores, ranking_used="core", tests=tests,
+                settings_hash=master_growth_settings_hash(settings),
+                master_before=call.source.state(), resulting_id=resulting, reason=reason)
+            if op is not None:
+                origin = pool[0].origin if step == "fuzzy_alias" else "grown"
+                writes.append(GrowthWrite(
+                    op=op, master_id=resulting, name=name, entity_type=entity.entity_type,
+                    type_family=family,
+                    authority=GROWN_AUTHORITY if op == MASTER_CREATE_OP or origin == "grown"
+                    else FIXTURE_MASTER_KIND,
+                    decision_id=decision.decision_id, seq=seq))
+            if reason == "admission_held":
+                held.append(HeldRow(
+                    would_be_id=grown_master_id(GROWN_AUTHORITY, family, name),
+                    doc_id=document.doc_id, entity_id=entity.entity_id, name=name,
+                    entity_type=entity.entity_type, type_family=family, genre=call.genre,
+                    decision_id=decision.decision_id, seq=seq))
         return BindingRecord(ledger_event_id=event, binding=binding, char_start=span[0],
                              char_end=span[1], growth_decision=decision)
 
@@ -1256,7 +1313,8 @@ class InMemoryIngest(InMemorySourceLinkStore):
 
     def __init__(self, destination: str = "fake/fake", *, chunker: Any = None,
                  state: str = "ready", admit_mention_only: bool = False,
-                 binder: Any = None) -> None:
+                 binder: Any = None,
+                 growth_answers: Mapping[str, Sequence[Any]] | None = None) -> None:
         super().__init__()
         self.admit_mention_only = admit_mention_only
         from kgspin_interface.ingest import INGEST_REFUSAL_REASONS, KindEntry
@@ -1277,11 +1335,12 @@ class InMemoryIngest(InMemorySourceLinkStore):
         #: 0.56.0: per document, the extract bindings retained as ``extract_binding``
         #: provenance under an ingest-time binding (never linked).
         self.extract_binding: dict[str, list[Any]] = {}
-        #: 0.58.0: per base snapshot id, the growth log (append-only, hash-chained) and the
-        #: state grown from it: ``{"aliases": {master_id: set}, "masters": {master_id: row}}``.
-        self.growth_logs: dict[str, list[dict[str, Any]]] = {}
-        self.grown: dict[str, dict[str, Any]] = {}
-        self._growth_context: Any = None
+        #: 0.60.0: per base snapshot id, the candidate source growth runs through (a
+        #: :class:`ScriptedCandidateStore` over the masters ingested so far, answering from
+        #: ``growth_answers``; built at the first growth-capable ingest against that snapshot).
+        self.growth_answers: dict[str, Any] = dict(growth_answers or {})
+        self.growth_sources: dict[str, ScriptedCandidateStore] = {}
+        self._growth_call: Any = None
 
     @property
     def destination(self) -> str:
@@ -1425,15 +1484,16 @@ class InMemoryIngest(InMemorySourceLinkStore):
                                 doc_id=doc.doc_id)
         growing = getattr(request, "master_growth", None) == "on"
         grows = (callable(getattr(self.binder, "grown_types", None))
-                 and getattr(self.binder, "declarations", None) is not None)
+                 and getattr(self.binder, "growth_settings", None) is not None)
         if growing and not grows:
             raise IngestRefused(R.BINDER_UNAVAILABLE, "master_growth 'on' but the binder has no "
                                 "growth path", doc_id=doc.doc_id)
-        context = _FakeGrowthContext(self, version, growing=growing) if grows else None
-        self._growth_context = context
+        call = (_FixtureGrowthCall(self._growth_source(version), growing=growing)
+                if grows else None)
+        self._growth_call = call
         try:
-            reported, bindings = (self.binder.bind(doc, version, growth=context)
-                                  if context is not None else self.binder.bind(doc, version))
+            reported, bindings = (self.binder.bind(doc, version, growth=call)
+                                  if call is not None else self.binder.bind(doc, version))
         except Exception as exc:  # the binder program failed: fail loud, never persist unbound
             raise IngestRefused(R.BINDER_UNAVAILABLE, f"binder failed: {type(exc).__name__}",
                                 doc_id=doc.doc_id) from exc
@@ -1450,7 +1510,52 @@ class InMemoryIngest(InMemorySourceLinkStore):
                 raise IngestRefused(R.CONTRACT_VIOLATION,
                                     f"binder bound {eid!r}, which is not an entity of this "
                                     "document", doc_id=doc.doc_id)
+        if call is not None and call.output is not None:
+            self._apply_growth(call, doc.doc_id)
         return dict(bindings)
+
+    def _growth_source(self, snapshot_id: str) -> ScriptedCandidateStore:
+        """0.60.0: the candidate source of one base snapshot (built once, from the masters
+        ingested so far; a master whose type has no family in the binder's artifact is left
+        out)."""
+        from kgspin_interface.master_growth import GrowthRefused, type_family_of
+
+        if snapshot_id not in self.growth_sources:
+            artifact = getattr(self.binder, "artifact", None) or fixture_growth_artifact()
+            masters = []
+            for (kind, _), row in sorted(self.targets.items()):
+                if kind != "entity" or row.get("master_type") is None:
+                    continue
+                try:
+                    family = type_family_of(artifact, row["entity_type"])
+                except GrowthRefused:
+                    continue
+                masters.append(SeedMaster(
+                    master_id=row["entity_id"], canonical_name=row["name"],
+                    aliases=tuple(row.get("aliases") or ()), entity_type=row["entity_type"],
+                    type_family=family))
+            self.growth_sources[snapshot_id] = ScriptedCandidateStore(
+                masters, answers=self.growth_answers, snapshot_id=snapshot_id)
+        return self.growth_sources[snapshot_id]
+
+    def _apply_growth(self, call: Any, doc_id: str) -> None:
+        """0.60.0: after the binder returned, the output block goes to the source's log (all or
+        nothing), then each new master becomes a protected master row; the document's own
+        transaction follows."""
+        from kgspin_interface.graph_store import Entity
+        from kgspin_interface.ingest import IngestRefusalReason as R
+        from kgspin_interface.ingest import IngestRefused
+        from kgspin_interface.master_growth import MASTER_CREATE_OP, GrowthRefused
+
+        try:
+            call.source.apply(call.output)
+        except GrowthRefused as exc:
+            raise IngestRefused(R.CONTRACT_VIOLATION, str(exc)[:500], doc_id=doc_id) from exc
+        for write in call.output.writes:
+            if write.op == MASTER_CREATE_OP:
+                self.targets[("entity", write.master_id)] = Entity(
+                    entity_id=write.master_id, entity_type=write.entity_type, name=write.name,
+                    master_type=FIXTURE_MASTER_KIND).model_dump()
 
     def _ingest(self, request: Any) -> Any:
         from kgspin_interface.graph_store import GraphWithProvenance
@@ -1482,7 +1587,7 @@ class InMemoryIngest(InMemorySourceLinkStore):
         # extract's are retained as extract_binding provenance (never linked, never merged)
         bind_version = getattr(request, "bind_master_version", None)
         service_hash = None
-        self._growth_context = None
+        self._growth_call = None
         if bind_version is not None:
             of_record = self._ingest_time_bindings(request)
             retained = [doc.bindings[k] for k in sorted(doc.bindings)]
@@ -1595,13 +1700,13 @@ class InMemoryIngest(InMemorySourceLinkStore):
                 counts = by_state.setdefault(role, {})
                 counts[record.binding.state] = counts.get(record.binding.state, 0) + 1
         growth_fields: dict[str, Any] = {}
-        context = self._growth_context
-        if context is not None and context.growing:
+        call = self._growth_call
+        if call is not None and call.growing:
             counts = {step: 0 for step in _growth_steps()}
             for record in of_record.values():
                 if record.growth_decision is not None:
                     counts[record.growth_decision.step] += 1
-            growth_fields = {"growth_by_step": counts, "master_after": context.current()}
+            growth_fields = {"growth_by_step": counts, "master_after": call.source.state()}
         return IngestResult(
             **growth_fields,
             doc_id=doc.doc_id, links_written=result.links_written,
@@ -2357,17 +2462,22 @@ __all__ += [
 
 
 # ---------------------------------------------------------------------------
-# 0.58.0: master growth at ingest — fixtures, the fake's growth path, cases
+# 0.60.0: master growth at ingest — fixtures, a scripted candidate source, cases
 # ---------------------------------------------------------------------------
 
-#: The fixture grown type, its family and its criteria name (generic; for tests).
+#: The fixture growing type and its family (generic; for tests).
 FIXTURE_GROWTH_TYPE = "ORGANIZATION"
 FIXTURE_GROWTH_FAMILY = "ORG"
-FIXTURE_GROWTH_CRITERIA_NAME = "example-growth-criteria"
-#: The authority of a master the fixture binder creates (``grown_master_id``).
+#: The authority of a master the fixture binder creates (``GROWN_AUTHORITY``).
 FIXTURE_GROWN_AUTHORITY = "grown"
 #: The second fixture master of :func:`fixture_growth_master_set`.
 FIXTURE_MASTER_ID_B = "master-0002"
+#: The genre every fixture document has under growth.
+FIXTURE_GENRE = "example_genre"
+#: The name the scripted candidate source describes itself by.
+FIXTURE_SOURCE_NAME = "scripted-source"
+#: A maker id the fixtures use.
+FIXTURE_MAKER_ID = "maker-0001"
 
 
 def _growth_steps() -> tuple[str, ...]:
@@ -2376,31 +2486,31 @@ def _growth_steps() -> tuple[str, ...]:
     return GROWTH_STEPS
 
 
-def fixture_growth_criteria(**overrides: Any) -> Any:
-    """A sealed placeholder :class:`~kgspin_interface.master_growth.MasterGrowthCriteria` with
-    the shape of the v1 criteria (match 0.85 / margin 0.10, single-token names exact only, admission
-    at 2 tokens or an uncommon single token, at least 1 relationship), ``of_record`` False."""
-    from kgspin_interface.master_growth import MasterGrowthCriteria
-
-    fields: dict[str, Any] = dict(
-        name=FIXTURE_GROWTH_CRITERIA_NAME, version="v1-placeholder", of_record=False,
-        match={"threshold_ppm": 850_000, "margin_ppm": 100_000},
-        short_name={"max_tokens": 1, "threshold_ppm": 1_000_000, "margin_ppm": 100_000},
-        admission={"min_tokens": 2, "single_token_requires_uncommon": True,
-                   "common_words_hash": "5" * 64, "min_relationships": 1})
-    fields.update(overrides)
-    return MasterGrowthCriteria.seal(**fields)
+def fixture_growth_artifact() -> dict[str, Any]:
+    """A compiled-artifact slice with the type tiers :func:`~kgspin_interface.master_growth.
+    type_family_of` reads: :data:`FIXTURE_GROWTH_TYPE` under :data:`FIXTURE_GROWTH_FAMILY`,
+    ``LOCATION`` under ``GPE``."""
+    return {"ontology": {"children_by_parent": {FIXTURE_GROWTH_FAMILY: [FIXTURE_GROWTH_TYPE],
+                                                "GPE": ["LOCATION"]}}}
 
 
-def fixture_growth_declarations() -> dict[str, Any]:
-    """``{type: TypeGrowthDeclaration}``: :data:`FIXTURE_GROWTH_TYPE` grown; ``LOCATION``
-    curated."""
-    from kgspin_interface.master_growth import TypeGrowthDeclaration
+def fixture_growth_settings_source(**overrides: Any) -> dict[str, Any]:
+    """One documented settings record (decimal threshold; invented values): ``grow``, match
+    0.85 without the maker test, admission at one document, one genre, maker test off.
+    ``overrides`` replace top-level keys."""
+    record: dict[str, Any] = {
+        "mode": "grow", "match": {"threshold": 0.85, "maker_must_agree": False},
+        "admission": {"min_documents": 1, "min_genres": 1, "min_same_maker_documents": 0}}
+    record.update(overrides)
+    return record
 
-    return {FIXTURE_GROWTH_TYPE: TypeGrowthDeclaration(
-                entity_type=FIXTURE_GROWTH_TYPE, mode="grown",
-                criteria=FIXTURE_GROWTH_CRITERIA_NAME, type_family=FIXTURE_GROWTH_FAMILY),
-            "LOCATION": TypeGrowthDeclaration(entity_type="LOCATION")}
+
+def fixture_growth_settings(**overrides: Any) -> Any:
+    """:func:`fixture_growth_settings_source` read into
+    :class:`~kgspin_interface.master_growth.MasterGrowthSettings`."""
+    from kgspin_interface.master_growth import MasterGrowthSettings
+
+    return MasterGrowthSettings.from_source(fixture_growth_settings_source(**overrides))
 
 
 def fixture_master_state(position: int = 0, head: str | None = None,
@@ -2414,81 +2524,147 @@ def fixture_master_state(position: int = 0, head: str | None = None,
 
 def fixture_growth_candidate_set(**overrides: Any) -> Any:
     """A :class:`~kgspin_interface.master_growth.GrowthCandidateSet` with two candidates, given
-    out of canonical order on purpose (the model stores them by ``(search_rank, master_id)``)."""
-    from kgspin_interface.master_growth import GrowthCandidate, GrowthCandidateSet
+    out of candidate order on purpose (the model stores them by score, hits, ``master_id``),
+    and the name's holding-list counts (one prior document)."""
+    from kgspin_interface.master_growth import (
+        GROWN_AUTHORITY,
+        GrowthCandidate,
+        GrowthCandidateSet,
+        HeldEvidence,
+        MakerCount,
+        grown_master_id,
+    )
 
-    def cand(master_id: str, name: str, rank: int, aliases: tuple[str, ...] = ()) -> Any:
+    def cand(master_id: str, name: str, rank: int, aliases: tuple[str, ...] = (),
+             makers: tuple[str, ...] = ()) -> Any:
         return GrowthCandidate(master_id=master_id, canonical_name=name, aliases=aliases,
                                entity_type=FIXTURE_GROWTH_TYPE,
                                type_family=FIXTURE_GROWTH_FAMILY, search_rank=rank,
-                               search_score_ppm=4_200_000 // rank)
+                               search_score_ppm=4_200_000 // rank, search_hits=3 - rank,
+                               makers=makers)
 
+    name = overrides.get("name", "Example Organisation")
     fields: dict[str, Any] = dict(
-        doc_id="doc-0001", entity_id="obj-0001", name="Example Organisation",
+        doc_id="doc-0001", entity_id="obj-0001", name=name,
         entity_type=FIXTURE_GROWTH_TYPE, type_family=FIXTURE_GROWTH_FAMILY,
         master_before=fixture_master_state(),
         candidates=(cand(FIXTURE_MASTER_ID_B, "Example Group", 2),
-                    cand(FIXTURE_MASTER_ID, "Example Org", 1, ("Example Org Ltd", "EO"))))
+                    cand(FIXTURE_MASTER_ID, "Example Org", 1, ("Example Org Ltd", "EO"),
+                         (FIXTURE_MAKER_ID,))),
+        held=HeldEvidence(
+            would_be_id=grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, name),
+            documents=1, genres=(FIXTURE_GENRE,),
+            maker_documents=(MakerCount(maker_id=FIXTURE_MAKER_ID, documents=1),)))
     fields.update(overrides)
     return GrowthCandidateSet(**fields)
 
 
 def fixture_growth_decision(step: str = "fuzzy_alias", **overrides: Any) -> Any:
-    """A sealed :class:`~kgspin_interface.master_growth.GrowthDecision` over
-    :func:`fixture_growth_candidate_set`, one per step: ``exact_alias``, ``fuzzy_alias``,
-    ``admitted``, ``none`` (``unmastered:no_match``) or ``ambiguous`` (step ``none``, a tie)."""
+    """A sealed format-2 :class:`~kgspin_interface.master_growth.GrowthDecision` over
+    :func:`fixture_growth_candidate_set`, one per case: ``exact_alias``, ``fuzzy_alias``,
+    ``admitted``, ``none`` (admission refused, hold not met), ``ambiguous`` (a tie) or
+    ``held`` (admission failed, hold passed)."""
     from kgspin_interface.master_binding import ProvisionalKey, provisional_id, raw_name_of
     from kgspin_interface.master_growth import (
-        ALIAS_GROW_OP,
-        MASTER_CREATE_OP,
+        GROWN_AUTHORITY,
+        GROWTH_STEP_OPS,
+        AdmissionTest,
         CandidateScore,
         GrowthDecision,
-        GrowthLogEntryRef,
+        grown_master_id,
+        master_growth_settings_hash,
     )
 
-    criteria = fixture_growth_criteria()
-    name = "Northwind Example Trust" if step == "admitted" else "Example Organisation"
+    name = ("Quillmere Example Trust" if step in ("admitted", "held")
+            else "Example Organisation")
 
-    def ranked(master_id: str, ppm: int, rank: int) -> Any:
-        return CandidateScore(master_id=master_id, token_overlap_ppm=ppm,
-                              edit_similarity_ppm=ppm, score_ppm=ppm, search_rank=rank)
+    def ranked(master_id: str, matched: str, ppm: int, rank: int) -> Any:
+        return CandidateScore(master_id=master_id, origin="snapshot", matched_name=matched,
+                              token_overlap_ppm=ppm, edit_similarity_ppm=ppm, score_ppm=ppm,
+                              used_ppm=ppm, search_rank=rank)
+
+    def test(name: str, required: int, observed: int) -> Any:
+        return AdmissionTest(test=name, required=required, observed=observed,
+                             passed=observed >= required)
 
     provisional = provisional_id(FIXTURE_GROWTH_TYPE, ProvisionalKey(
         raw_name=raw_name_of(name), discriminator="doc-0001",
         discriminator_rule="source_document"))
-    before = after = fixture_master_state()
-    entry = None
-    state, resulting = "bound", FIXTURE_MASTER_ID
+    tests: tuple[Any, ...] = ()
+    state, resulting, reason = "bound", FIXTURE_MASTER_ID, step
     top, second = 400_000, 400_000
     if step == "exact_alias":
         top = 1_000_000
     elif step == "fuzzy_alias":
         top = 920_000
-        after = fixture_master_state(1, "6" * 64)
-        entry = GrowthLogEntryRef(op=ALIAS_GROW_OP, position=1, line_sha256="6" * 64)
     elif step == "admitted":
         top = second = 300_000
-        before = fixture_master_state(1, "6" * 64)
-        after = fixture_master_state(2, "8" * 64)
-        entry = GrowthLogEntryRef(op=MASTER_CREATE_OP, position=2, line_sha256="8" * 64)
-        from kgspin_interface.master_growth import grown_master_id
-
-        resulting = grown_master_id(FIXTURE_GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, name)
+        resulting = grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, name)
+        tests = (test("min_documents", 1, 1), test("min_genres", 1, 1),
+                 test("min_same_maker_documents", 0, 0))
+    elif step == "held":
+        top = second = 300_000
+        state, resulting, reason = "unmastered:no_match", provisional, "admission_held"
+        tests = (test("min_documents", 2, 1), test("min_genres", 1, 1),
+                 test("min_same_maker_documents", 0, 0), test("min_relationships", 1, 1))
     elif step == "ambiguous":
         top = second = 900_000
-        state, resulting = "ambiguous", provisional
+        state, resulting, reason = "ambiguous", provisional, "ambiguous_tie"
     else:
         top = second = 300_000
-        state, resulting = "unmastered:no_match", provisional
+        state, resulting, reason = "unmastered:no_match", provisional, "admission_refused"
+        tests = (test("min_documents", 2, 1), test("min_genres", 1, 1),
+                 test("min_same_maker_documents", 0, 0), test("min_relationships", 1, 0))
+    real_step = step if step in GROWTH_STEP_OPS or step == "exact_alias" else "none"
     fields: dict[str, Any] = dict(
-        doc_id="doc-0001", entity_id="obj-0001", name=name, entity_type=FIXTURE_GROWTH_TYPE,
-        step="none" if step == "ambiguous" else step, state=state,
-        candidates=(ranked(FIXTURE_MASTER_ID_B, second, 2), ranked(FIXTURE_MASTER_ID, top, 1)),
-        criteria_name=criteria.name, criteria_version=criteria.version,
-        criteria_hash=criteria.criteria_hash, master_before=before, master_after=after,
-        resulting_id=resulting, growth_log_entry=entry, reason=f"fixture:{step}")
+        doc_id="doc-0001", entity_id="obj-0001", seq=1, name=name,
+        entity_type=FIXTURE_GROWTH_TYPE, type_family=FIXTURE_GROWTH_FAMILY, genre=FIXTURE_GENRE,
+        mode="grow", step=real_step, state=state, op=GROWTH_STEP_OPS.get(real_step),
+        candidates=(ranked(FIXTURE_MASTER_ID_B, "Example Group", second, 2),
+                    ranked(FIXTURE_MASTER_ID,
+                           name if step == "exact_alias" else "Example Org", top, 1)),
+        ranking_used="core", tests=tests,
+        settings_hash=master_growth_settings_hash(fixture_growth_settings()),
+        master_before=fixture_master_state(), resulting_id=resulting, reason=reason)
     fields.update(overrides)
     return GrowthDecision.seal(**fields)
+
+
+def fixture_growth_output(**overrides: Any) -> Any:
+    """A :class:`~kgspin_interface.master_growth.GrowthOutput` with one of each row (lists
+    given out of ``seq`` order on purpose): an alias grown onto :data:`FIXTURE_MASTER_ID` with
+    its maker observation (seq 1), a new master (seq 2), a held name (seq 3)."""
+    from kgspin_interface.master_growth import (
+        GROWN_AUTHORITY,
+        GrowthOutput,
+        GrowthWrite,
+        HeldRow,
+        MakerObservation,
+        grown_master_id,
+    )
+
+    created, pending = "Quillmere Example Trust", "Sample Pending Name"
+    fields: dict[str, Any] = dict(
+        settings_source="artifact", source=FIXTURE_SOURCE_NAME,
+        writes=(GrowthWrite(op="master.create",
+                            master_id=grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY,
+                                                      created),
+                            name=created, entity_type=FIXTURE_GROWTH_TYPE,
+                            type_family=FIXTURE_GROWTH_FAMILY, authority=GROWN_AUTHORITY,
+                            makers=(FIXTURE_MAKER_ID,), decision_id="2" * 64, seq=2),
+                GrowthWrite(op="alias.grow", master_id=FIXTURE_MASTER_ID,
+                            name="Example Organisation", entity_type=FIXTURE_GROWTH_TYPE,
+                            type_family=FIXTURE_GROWTH_FAMILY, authority=FIXTURE_MASTER_KIND,
+                            makers=(FIXTURE_MAKER_ID,), decision_id="1" * 64, seq=1)),
+        held=(HeldRow(would_be_id=grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY,
+                                                  pending),
+                      doc_id="doc-0001", entity_id="obj-0003", name=pending,
+                      entity_type=FIXTURE_GROWTH_TYPE, type_family=FIXTURE_GROWTH_FAMILY,
+                      genre=FIXTURE_GENRE, decision_id="3" * 64, seq=3),),
+        observations=(MakerObservation(master_id=FIXTURE_MASTER_ID, makers=(FIXTURE_MAKER_ID,),
+                                       decision_id="1" * 64, seq=1),))
+    fields.update(overrides)
+    return GrowthOutput(**fields)
 
 
 def fixture_growth_master_set(*, aliases: Mapping[str, tuple[str, ...]] | None = None) -> Any:
@@ -2509,7 +2685,7 @@ def fixture_growth_master_set(*, aliases: Mapping[str, tuple[str, ...]] | None =
 def fixture_growth_document(doc_id: str, names: tuple[str, ...]) -> Any:
     """A synthetic :class:`~kgspin_interface.ingest.ExtractDocument`: one
     :data:`FIXTURE_GROWTH_TYPE` entity per name (``obj-0001``, …, in order), each
-    ``located_in`` one ``LOCATION`` "Sample City" (``obj-0999``), so every entity is admitted."""
+    ``located_in`` one ``LOCATION`` "Sample City" (``obj-0999``)."""
     from kgspin_interface.graph_store import Entity, RelationshipDetail
     from kgspin_interface.ingest import ChunkMap, ExtractDocument, text_digest
 
@@ -2527,111 +2703,241 @@ def fixture_growth_document(doc_id: str, names: tuple[str, ...]) -> Any:
                            entities=(*orgs, city), relationships=rels)
 
 
-class _FakeGrowthContext:
-    """What :class:`InMemoryIngest` hands the fixture binder under a growth-capable binder
-    (0.58.0): the candidate search over the base masters plus (when ``growing``) the state grown
-    earlier in the load, the current :class:`~kgspin_interface.master_growth.MasterStateRef`,
-    and the growth-log append (append-only, hash-chained; a line's hash is ``sha256_hex`` of
-    ``{op, position, prev_head, payload}`` — the fake's own definition, not the adapter's)."""
+# --- a scripted candidate source -------------------------------------------------------------
 
-    def __init__(self, store: Any, snapshot_id: str, *, growing: bool) -> None:
-        self.store, self.snapshot_id, self.growing = store, snapshot_id, growing
 
-    def _log(self) -> list[dict[str, Any]]:
-        return self.store.growth_logs.setdefault(self.snapshot_id, [])
+class SeedMaster:
+    """One master a candidate source starts with (a snapshot master)."""
 
-    def _grown(self) -> dict[str, Any]:
-        return self.store.grown.setdefault(self.snapshot_id, {"aliases": {}, "masters": {}})
+    __slots__ = ("aliases", "canonical_name", "entity_type", "makers", "master_id",
+                 "type_family")
 
-    def current(self) -> Any:
-        log = self._log()
-        return fixture_master_state(len(log), log[-1]["line_sha256"] if log else None,
-                                    snapshot_id=self.snapshot_id)
+    def __init__(self, *, master_id: str, canonical_name: str, entity_type: str,
+                 type_family: str, aliases: tuple[str, ...] = (),
+                 makers: tuple[str, ...] = ()) -> None:
+        self.master_id, self.canonical_name = master_id, canonical_name
+        self.entity_type, self.type_family = entity_type, type_family
+        self.aliases, self.makers = tuple(aliases), tuple(makers)
 
-    def candidates(self, doc_id: str, entity: Any, type_family: str | None) -> Any:
-        from kgspin_interface.master_growth import GrowthCandidate, GrowthCandidateSet
+    def __repr__(self) -> str:
+        return f"SeedMaster({self.master_id!r}, {self.canonical_name!r})"
 
-        families = {t: d.type_family for t, d in self.store.binder.grown_types().items()}
-        grown = self._grown()
-        rows = [(r, "snapshot") for (kind, _), r in sorted(self.store.targets.items())
-                if kind == "entity" and r.get("master_type") is not None
-                and r["entity_id"] not in grown["masters"]]
-        if self.growing:
-            rows += [(r, "grown") for _, r in sorted(grown["masters"].items())]
-        tokens = set(entity.name.casefold().split())
+
+class CandidateSourceSeed:
+    """What :func:`candidate_source_conformance` builds a source from: a name, the base
+    snapshot id, the snapshot's masters (in insertion order) and the names the kit will look
+    up against it (``queries``; a scripted test source may key canned answers on them)."""
+
+    def __init__(self, name: str, masters: Sequence[SeedMaster], *,
+                 queries: Sequence[str] = (),
+                 snapshot_id: str = FIXTURE_BIND_MASTER_VERSION) -> None:
+        self.name, self.snapshot_id = name, snapshot_id
+        self.masters, self.queries = tuple(masters), tuple(queries)
+
+    def reordered(self) -> CandidateSourceSeed:
+        """The same seed with its masters inserted in reverse order."""
+        return CandidateSourceSeed(self.name, tuple(reversed(self.masters)),
+                                   queries=self.queries, snapshot_id=self.snapshot_id)
+
+    def __repr__(self) -> str:
+        return f"CandidateSourceSeed({self.name!r}, {len(self.masters)} masters)"
+
+
+ScriptedHit = str | tuple[str, int | None, int | None, float | str | None]
+"""A canned answer row: a master id, or ``(master_id, search_score_ppm, search_hits,
+source_score)`` with the raw source score on the source's declared scale."""
+
+
+class ScriptedCandidateLookup:
+    """A level-1 :class:`~kgspin_interface.candidate_source.CandidateLookup` with canned
+    answers: **no search and no matching**. ``answers`` maps a query name (as written) to the
+    rows a search would hit; a row whose master the source does not hold, or of another
+    family, is skipped, and the rest are put in the one candidate order
+    (:func:`~kgspin_interface.master_growth.rank_candidates`, which refuses
+    ``candidate_overflow``). It supplies no makers. A canned raw source score is carried as
+    decimal text (``source_score``) with ``source_score_ppm`` made on ``score_scale``."""
+
+    capability = "lookup"
+
+    def __init__(self, masters: Iterable[SeedMaster], *,
+                 answers: Mapping[str, Sequence[ScriptedHit]] | None = None,
+                 snapshot_id: str = FIXTURE_BIND_MASTER_VERSION,
+                 name: str = FIXTURE_SOURCE_NAME, score_scale: Any = None) -> None:
+        self.answers = {k: tuple(v) for k, v in (answers or {}).items()}
+        self.snapshot_id, self.name, self.score_scale = snapshot_id, name, score_scale
+        self._rows: dict[str, dict[str, Any]] = {
+            m.master_id: {"canonical_name": m.canonical_name, "aliases": tuple(m.aliases),
+                          "grown_aliases": set(), "entity_type": m.entity_type,
+                          "type_family": m.type_family, "origin": "snapshot",
+                          "makers": set(m.makers)}
+            for m in masters}
+
+    def describe(self) -> Any:
+        from kgspin_interface.candidate_source import CandidateSourceInfo
+
+        return CandidateSourceInfo(name=self.name, capability=self.capability, version="1",
+                                   score_scale=self.score_scale)
+
+    def _makers(self, row: Mapping[str, Any]) -> tuple[str, ...] | None:
+        return None
+
+    def lookup(self, name: str, entity_type: str, type_family: str, *,
+               doc_id: str) -> tuple[Any, ...]:
+        from kgspin_interface.master_growth import (
+            GrowthCandidate,
+            decimal_text,
+            rank_candidates,
+            source_score_ppm,
+        )
+
         found = []
-        for row, origin in rows:
-            if families.get(row["entity_type"]) != type_family:
+        for hit in self.answers.get(name, ()):
+            master_id, score, hits, source = (hit, None, None, None) if isinstance(hit, str) \
+                else hit
+            row = self._rows.get(master_id)
+            if row is None or row["type_family"] != type_family:
                 continue
-            extra = (tuple(sorted(grown["aliases"].get(row["entity_id"], ())))
-                     if self.growing else ())
-            names = (row["name"], *row.get("aliases", ()), *extra)
-            shared = len(tokens & {t for n in names for t in n.casefold().split()})
-            exact = entity.name in names
-            if exact or shared:
-                found.append((-int(exact), -shared, row["entity_id"], row, origin, extra))
-        found.sort(key=lambda f: f[:3])
-        return GrowthCandidateSet(
-            doc_id=doc_id, entity_id=entity.entity_id, name=entity.name,
-            entity_type=entity.entity_type, type_family=type_family,
-            master_before=self.current(),
-            candidates=tuple(GrowthCandidate(
-                master_id=row["entity_id"], canonical_name=row["name"],
-                aliases=tuple(row.get("aliases", ())), grown_aliases=extra,
-                entity_type=row["entity_type"], type_family=type_family, origin=origin,
-                search_rank=i + 1) for i, (_, _, _, row, origin, extra) in enumerate(found)))
+            found.append(GrowthCandidate(
+                master_id=master_id, canonical_name=row["canonical_name"],
+                aliases=row["aliases"], grown_aliases=tuple(sorted(row["grown_aliases"])),
+                entity_type=row["entity_type"], type_family=row["type_family"],
+                origin=row["origin"], search_rank=1, search_score_ppm=score, search_hits=hits,
+                makers=self._makers(row),
+                source_score=None if source is None else decimal_text(source),
+                source_score_ppm=None if source is None
+                else source_score_ppm(source, self.score_scale)))
+        return rank_candidates(found)
 
-    def write(self, op: str, payload: Mapping[str, Any]) -> Any:
-        from kgspin_interface.graph_store import Entity
+
+class ScriptedCandidateStore(ScriptedCandidateLookup):
+    """A level-2 :class:`~kgspin_interface.candidate_source.CandidateStore` over
+    :class:`ScriptedCandidateLookup`: it keeps a growth log (hash-chained; a line's hash is
+    ``sha256_hex`` of ``{op, position, prev_head, payload}``, the fake's own definition), the
+    masters and aliases growth wrote, the held rows and the maker index; it supplies makers.
+    ``apply`` refuses (``growth_refused``) a ``master.create`` of a master it holds (an
+    identical re-create, as on a resumed load, included), an alias or observation for a master
+    it does not hold, and an alias whose ``type_family`` is not its master's, and changes
+    nothing then. Not a production store: no persistence, no concurrency."""
+
+    capability = "lookup_and_store"
+
+    def __init__(self, masters: Iterable[SeedMaster], **kwargs: Any) -> None:
+        super().__init__(masters, **kwargs)
+        self.log: list[dict[str, Any]] = []
+        self.held_rows: list[Any] = []
+
+    def _makers(self, row: Mapping[str, Any]) -> tuple[str, ...] | None:
+        return tuple(sorted(row["makers"]))
+
+    def state(self) -> Any:
+        return fixture_master_state(len(self.log), self.log[-1]["line_sha256"] if self.log
+                                    else None, snapshot_id=self.snapshot_id)
+
+    def held(self, would_be_id: str, *, doc_id: str) -> Any:
+        from kgspin_interface.master_growth import HeldEvidence, MakerCount
+
+        rows = [h for h in self.held_rows if h.would_be_id == would_be_id and h.doc_id != doc_id]
+        if not rows:
+            return None
+        makers = sorted({m for h in rows for m in h.makers})
+        return HeldEvidence(
+            would_be_id=would_be_id, documents=len({h.doc_id for h in rows}),
+            genres=tuple(sorted({h.genre for h in rows})),
+            maker_documents=tuple(MakerCount(maker_id=m, documents=len(
+                {h.doc_id for h in rows if m in h.makers})) for m in makers))
+
+    def apply(self, output: Any) -> None:
+        import copy
+
         from kgspin_interface.hashing import sha256_hex
-        from kgspin_interface.master_growth import ALIAS_GROW_OP, GROWN_ALIAS_KIND
+        from kgspin_interface.master_growth import (
+            ALIAS_GROW_OP,
+            HELD_OP,
+            MASTER_CREATE_OP,
+            GrowthRefused,
+        )
 
-        if not self.growing:
-            raise RuntimeError("the fake's growth log is read-only while master_growth is off")
-        log, grown = self._log(), self._grown()
-        line = {"op": op, "position": len(log) + 1,
-                "prev_head": log[-1]["line_sha256"] if log else None, "payload": dict(payload)}
-        if op == ALIAS_GROW_OP:
-            line["payload"]["alias_kind"] = GROWN_ALIAS_KIND
-            grown["aliases"].setdefault(payload["master_id"], set()).add(payload["alias"])
-        else:
-            row = Entity(entity_id=payload["master_id"], entity_type=payload["entity_type"],
-                         name=payload["canonical_name"],
-                         master_type=FIXTURE_MASTER_KIND).model_dump()
-            grown["masters"][payload["master_id"]] = row
-            # Written before the document's transaction (a known gap)
-            self.store.targets[("entity", payload["master_id"])] = row
-        log.append({**line, "line_sha256": sha256_hex(line)})
-        return self.current()
+        rows, log, held = copy.deepcopy(self._rows), list(self.log), list(self.held_rows)
+        for op, item in output.log_ops():
+            if op == MASTER_CREATE_OP:
+                if item.master_id in rows:
+                    raise GrowthRefused("growth_refused", f"master.create of "
+                                        f"{item.master_id!r}, which the source already holds")
+                rows[item.master_id] = {
+                    "canonical_name": item.name, "aliases": (), "grown_aliases": set(),
+                    "entity_type": item.entity_type, "type_family": item.type_family,
+                    "origin": "grown", "makers": set(item.makers)}
+            elif op == HELD_OP:
+                held.append(item)
+            else:
+                row = rows.get(item.master_id)
+                if row is None:
+                    raise GrowthRefused("growth_refused", f"{op} for {item.master_id!r}, which "
+                                        "the source does not hold")
+                if op == ALIAS_GROW_OP and item.type_family != row["type_family"]:
+                    raise GrowthRefused("growth_refused", f"alias.grow of family "
+                                        f"{item.type_family!r} onto {item.master_id!r}, of family "
+                                        f"{row['type_family']!r}")
+                if op == ALIAS_GROW_OP and item.name not in {row["canonical_name"],
+                                                             *row["aliases"]}:
+                    row["grown_aliases"].add(item.name)
+                row["makers"] |= set(item.makers)
+            line = {"op": op, "position": len(log) + 1,
+                    "prev_head": log[-1]["line_sha256"] if log else None,
+                    "payload": item.model_dump(mode="json")}
+            log.append({**line, "line_sha256": sha256_hex(line)})
+        self._rows, self.log, self.held_rows = rows, log, held
+
+
+class _FixtureGrowthCall:
+    """What :class:`InMemoryIngest` hands the fixture binder per document under a
+    growth-capable binder: the candidate source, whether growth is ``on``, the document's genre,
+    and (set by the binder under growth ``on``) the output block the store then applies."""
+
+    def __init__(self, source: ScriptedCandidateStore, *, growing: bool,
+                 genre: str = FIXTURE_GENRE) -> None:
+        self.source, self.growing, self.genre = source, growing, genre
+        self.output: Any = None
 
 
 class GrowthCase:
-    """0.58.0: one shared growth case. ``documents`` are ``(doc_id, names)`` pairs (built with
+    """0.60.0: one shared growth case. ``documents`` are ``(doc_id, names)`` pairs (built with
     :func:`fixture_growth_document`) ingested in sorted ``doc_id`` order against
     :data:`FIXTURE_BIND_MASTER_VERSION` with ``master_growth``; ``script`` is the
-    :class:`FixtureBinder` growth script (an implementation maps it onto its own criteria);
-    ``expect`` maps ``(doc_id, name)`` to ``(step, state)`` (step ``None`` = no growth
-    decision). Run it on a ``ready`` store with :meth:`master_set` ingested and
-    :meth:`binder` as its binder: ``results = case.run(store, destination)``, then
+    :class:`FixtureBinder` growth script (an implementation maps it onto its own settings);
+    ``answers`` are the candidate source's canned answers (name -> master ids); ``expect`` maps
+    ``(doc_id, name)`` to ``(step, state)`` (step ``None`` = no growth decision). Build the
+    store with :meth:`store`, then ``results = case.run(store, destination)`` and
     ``case.check(store, results)`` returns the problems (empty = conforms)."""
 
     def __init__(self, name: str, *, documents: tuple[tuple[str, tuple[str, ...]], ...],
                  script: Mapping[str, str], expect: Mapping[tuple[str, str], tuple[Any, str]],
-                 master_growth: str = "on",
+                 answers: Mapping[str, Sequence[ScriptedHit]] | None = None,
+                 master_growth: str = "on", settings: Any = None,
                  snapshot_aliases: Mapping[str, tuple[str, ...]] | None = None) -> None:
         self.name, self.documents, self.master_growth = name, documents, master_growth
         self.script, self.expect = dict(script), dict(expect)
+        self.answers = {k: tuple(v) for k, v in (answers or {}).items()}
+        self.settings = settings
         self.snapshot_aliases = dict(snapshot_aliases or {})
 
     def __repr__(self) -> str:
         return f"GrowthCase({self.name!r})"
 
     def binder(self, **kwargs: Any) -> FixtureBinder:
-        return FixtureBinder({}, declarations=fixture_growth_declarations(),
+        settings = self.settings if self.settings is not None else fixture_growth_settings()
+        return FixtureBinder({}, growth_settings={FIXTURE_GROWTH_TYPE: settings},
                              growth=self.script, **kwargs)
 
     def master_set(self) -> Any:
         return fixture_growth_master_set(aliases=self.snapshot_aliases)
+
+    def store(self, destination: str = "fake/fake", **kwargs: Any) -> InMemoryIngest:
+        """A ready :class:`InMemoryIngest` with this case's binder, answers and masters."""
+        store = InMemoryIngest(destination, chunker=FixtureChunker(),
+                               binder=self.binder(**kwargs), growth_answers=self.answers)
+        store.ingest_master(self.master_set(), destination)
+        return store
 
     def requests(self, destination: str) -> list[Any]:
         """The ingest requests, in load order (sorted ``doc_id``)."""
@@ -2675,32 +2981,424 @@ class GrowthCase:
         return problems
 
 
-_ORG, _ORG2, _NEW = "Example Organisation", "Example Holdings", "Northwind Example Trust"
+_ORG, _ORG2, _NEW = "Example Organisation", "Example Holdings", "Quillmere Example Trust"
+_HELD = "Sample Pending Name"
 
-#: 0.58.0: the shared growth cases (alias grown then exact on its next arrival, entity created,
-#: ambiguous, unmastered, frozen reload binding at step 1 without growth).
+
+def _grown_fixture_id(name: str) -> str:
+    from kgspin_interface.master_growth import GROWN_AUTHORITY, grown_master_id
+
+    return grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, name)
+
+
+#: 0.60.0: the shared growth cases (alias grown then exact on its next arrival, entity created,
+#: ambiguous, unmastered, held, frozen reload binding the sealed alias without growth).
 GROWTH_CASES: tuple[GrowthCase, ...] = (
     GrowthCase("alias grown, then exact on the next arrival",
                documents=(("doc-0001", (_ORG,)), ("doc-0002", (_ORG,))),
                script={_ORG: "fuzzy_alias"},
+               answers={_ORG: (FIXTURE_MASTER_ID, FIXTURE_MASTER_ID_B)},
                expect={("doc-0001", _ORG): ("fuzzy_alias", "bound"),
                        ("doc-0002", _ORG): ("exact_alias", "bound")}),
     GrowthCase("entity created; its canonical name is the first inserted",
                documents=(("doc-0001", (_NEW,)), ("doc-0002", (_NEW,))),
-               script={_NEW: "admitted"},
+               script={_NEW: "admitted"}, answers={_NEW: (_grown_fixture_id(_NEW),)},
                expect={("doc-0001", _NEW): ("admitted", "bound"),
                        ("doc-0002", _NEW): ("exact_alias", "bound")}),
     GrowthCase("tied candidates are ambiguous",
                documents=(("doc-0001", (_ORG2,)),), script={_ORG2: "ambiguous"},
+               answers={_ORG2: (FIXTURE_MASTER_ID, FIXTURE_MASTER_ID_B)},
                expect={("doc-0001", _ORG2): ("none", "ambiguous")}),
     GrowthCase("no candidate, not admitted: unmastered",
                documents=(("doc-0001", ("Zzz Unrelated",)),), script={},
                expect={("doc-0001", "Zzz Unrelated"): ("none", "unmastered:no_match")}),
+    GrowthCase("not admitted, held for a later document",
+               documents=(("doc-0001", (_HELD,)),), script={_HELD: "held"},
+               expect={("doc-0001", _HELD): ("none", "unmastered:no_match")}),
     GrowthCase("frozen reload: growth off binds the sealed alias at step 1",
                documents=(("doc-0001", (_ORG,)),), script={_ORG: "fuzzy_alias"},
+               answers={_ORG: (FIXTURE_MASTER_ID,)},
                expect={("doc-0001", _ORG): (None, "bound")}, master_growth="off",
                snapshot_aliases={FIXTURE_MASTER_ID: (_ORG,)}),
 )
+
+
+# --- the candidate source conformance kit ----------------------------------------------------
+
+#: The kit's synthetic type, family, another family, document ids and genres.
+KIT_TYPE = "EXAMPLE_TYPE"
+KIT_FAMILY = "EXAMPLE_FAMILY"
+KIT_OTHER_FAMILY = "OTHER_FAMILY"
+KIT_DOCS = ("doc-kit-0001", "doc-kit-0002", "doc-kit-0003")
+KIT_GENRES = ("genre_one", "genre_two")
+#: The names the kit looks up.
+KIT_QUERY = "Sample Widget"
+KIT_NEW_NAME = "Sample Novelty"
+KIT_ALIAS_NAME = "Sample Widget Mark Two"
+KIT_HELD_NAME = "Sample Pending"
+KIT_REFUSED_NAME = "Sample Refused Name"
+#: The tie group fills the ``order`` seed's family up to the ceiling beside the one exact-name
+#: master, so any cut below the ceiling splits the tie or drops the exact master.
+KIT_TIE_IDS = tuple(f"tie-{i:03d}" for i in range(1, _CEILING))
+#: Near-name decoys in the ``exact`` seed: with the two exact masters they make exactly the
+#: ceiling, so any cut below it drops an exact master.
+KIT_DECOYS = _CEILING - 2
+
+
+def _kit_master(master_id: str, name: str, *, family: str = KIT_FAMILY,
+                aliases: tuple[str, ...] = (), makers: tuple[str, ...] = ()) -> SeedMaster:
+    return SeedMaster(master_id=master_id, canonical_name=name, entity_type=KIT_TYPE,
+                      type_family=family, aliases=aliases, makers=makers)
+
+
+def kit_grown_id(name: str) -> str:
+    """The grown id of ``name`` in the kit's family."""
+    from kgspin_interface.master_growth import GROWN_AUTHORITY, grown_master_id
+
+    return grown_master_id(GROWN_AUTHORITY, KIT_FAMILY, name)
+
+
+def candidate_source_seeds() -> dict[str, CandidateSourceSeed]:
+    """The kit's seeds, by name (synthetic names only):
+
+    - ``order``: an exact-name master, an exact name in another family, and a tie group of
+      masters with one identical name that fills the family to the ceiling (any cut below the
+      ceiling splits the tie or drops the exact master);
+    - ``exact``: near-name decoys (``KIT_DECOYS``), then two masters a cut by score would
+      drop, together exactly the ceiling: one equal to the query by canonical name, one by
+      alias (under ``raw_name_of``). A grown master's name always equals the name its id was
+      made from, so fetching by name also fetches the query's grown id;
+    - ``overflow``: one more master named as the query than the ceiling allows;
+    - ``store``: two masters with makers, for the level-2 checks."""
+    from kgspin_interface.master_growth import GROWTH_CANDIDATE_CEILING
+
+    order = CandidateSourceSeed("order", (
+        _kit_master("m-a", KIT_QUERY),
+        _kit_master("x-a", KIT_QUERY, family=KIT_OTHER_FAMILY),
+        *(_kit_master(i, f"{KIT_QUERY} Model") for i in KIT_TIE_IDS)), queries=(KIT_QUERY,))
+    exact = CandidateSourceSeed("exact", (
+        *(_kit_master(f"d-{i:03d}", f"{KIT_QUERY} {KIT_QUERY} Edition {i}")
+          for i in range(1, KIT_DECOYS + 1)),
+        _kit_master("zz-exact", KIT_QUERY),
+        _kit_master("zz-alias", "Different Label", aliases=("SAMPLE  widget",))),
+        queries=(KIT_QUERY,))
+    overflow = CandidateSourceSeed("overflow", tuple(
+        _kit_master(f"o-{i:04d}", KIT_QUERY) for i in range(1, GROWTH_CANDIDATE_CEILING + 2)),
+        queries=(KIT_QUERY,))
+    store = CandidateSourceSeed("store", (
+        _kit_master("s-a", KIT_QUERY, makers=("maker-1",)),
+        _kit_master("s-b", "Sample Gadget", makers=("maker-2",))),
+        queries=(KIT_QUERY, KIT_NEW_NAME, KIT_ALIAS_NAME, KIT_HELD_NAME, KIT_REFUSED_NAME))
+    return {s.name: s for s in (order, exact, overflow, store)}
+
+
+class SourceCheck:
+    """One named conformance check; calling it raises ``AssertionError`` on a failure."""
+
+    def __init__(self, name: str, run: Callable[[], None]) -> None:
+        self.name, self._run = name, run
+
+    def __call__(self) -> None:
+        self._run()
+
+    def __repr__(self) -> str:
+        return f"SourceCheck({self.name!r})"
+
+
+def _kit_lookup(source: Any, name: str, family: str = KIT_FAMILY,
+                doc_id: str = KIT_DOCS[0]) -> tuple[Any, ...]:
+    return tuple(source.lookup(name, KIT_TYPE, family, doc_id=doc_id))
+
+
+def _kit_bytes(result: Sequence[Any]) -> list[Any]:
+    return [c.model_dump(mode="json") for c in result]
+
+
+def _kit_ids(result: Sequence[Any]) -> list[str]:
+    return [c.master_id for c in result]
+
+
+def _kit_block(*, writes: Sequence[Any] = (), held: Sequence[Any] = (),
+               observations: Sequence[Any] = ()) -> Any:
+    from kgspin_interface.master_growth import GrowthOutput
+
+    return GrowthOutput(settings_source="artifact", writes=tuple(writes), held=tuple(held),
+                        observations=tuple(observations))
+
+
+def _kit_create(name: str, seq: int, makers: tuple[str, ...] = ()) -> Any:
+    from kgspin_interface.master_growth import GROWN_AUTHORITY, GrowthWrite
+
+    return GrowthWrite(op="master.create", master_id=kit_grown_id(name), name=name,
+                       entity_type=KIT_TYPE, type_family=KIT_FAMILY, authority=GROWN_AUTHORITY,
+                       makers=makers, decision_id=f"{seq:064x}", seq=seq)
+
+
+def _kit_alias(master_id: str, name: str, seq: int) -> Any:
+    from kgspin_interface.master_growth import GrowthWrite
+
+    return GrowthWrite(op="alias.grow", master_id=master_id, name=name, entity_type=KIT_TYPE,
+                       type_family=KIT_FAMILY, authority="example-authority",
+                       decision_id=f"{seq:064x}", seq=seq)
+
+
+def _kit_held(doc_id: str, genre: str, makers: tuple[str, ...], seq: int = 1) -> Any:
+    from kgspin_interface.master_growth import HeldRow
+
+    return HeldRow(would_be_id=kit_grown_id(KIT_HELD_NAME), doc_id=doc_id,
+                   entity_id="obj-kit-0001", name=KIT_HELD_NAME, entity_type=KIT_TYPE,
+                   type_family=KIT_FAMILY, genre=genre, makers=makers,
+                   decision_id=f"{seq:064x}", seq=seq)
+
+
+def _kit_check_lookup_rules(result: Sequence[Any], seed: CandidateSourceSeed,
+                            scale: Any = None) -> None:
+    from pydantic import ValidationError
+
+    try:
+        _kit_lookup_rules(result, seed, scale)
+    except ValidationError as exc:
+        raise AssertionError(f"{seed.name}: the result does not validate: {exc}") from exc
+
+
+def _kit_lookup_rules(result: Sequence[Any], seed: CandidateSourceSeed, scale: Any) -> None:
+    from kgspin_interface.master_growth import (
+        GROWTH_CANDIDATE_CEILING,
+        GrowthCandidate,
+        GrowthCandidateSet,
+        candidate_order_key,
+    )
+
+    assert len(result) <= GROWTH_CANDIDATE_CEILING, \
+        f"{seed.name}: {len(result)} candidates, above the ceiling (refuse, never return)"
+    for c in result:
+        assert isinstance(c, GrowthCandidate), f"{seed.name}: {c!r} is not a GrowthCandidate"
+        assert GrowthCandidate.model_validate(c.model_dump()) == c, \
+            f"{seed.name}: {c.master_id} does not re-validate (built around the validators?)"
+        assert c.type_family == KIT_FAMILY, f"{seed.name}: {c.master_id} is of another family"
+    assert len(set(_kit_ids(result))) == len(result), f"{seed.name}: a master appears twice"
+    assert list(result) == sorted(result, key=candidate_order_key), \
+        f"{seed.name}: not in the candidate order (score desc, hits desc, master_id)"
+    assert [c.search_rank for c in result] == list(range(1, len(result) + 1)), \
+        f"{seed.name}: search_rank does not run 1..n in order"
+    GrowthCandidateSet(doc_id=KIT_DOCS[0], entity_id="obj-kit-0001", name=KIT_QUERY,
+                       entity_type=KIT_TYPE, type_family=KIT_FAMILY,
+                       master_before=fixture_master_state(snapshot_id=seed.snapshot_id),
+                       candidates=tuple(result), score_scale=scale)
+
+
+def candidate_source_conformance(
+        make_source: Callable[[CandidateSourceSeed], Any]) -> list[SourceCheck]:
+    """The named checks a candidate source must pass, for the implementer's own test suite::
+
+        @pytest.mark.parametrize("check", candidate_source_conformance(make), ids=repr)
+        def test_source_conforms(check):
+            check()
+
+    ``make_source(seed)`` builds a fresh source holding ``seed.masters`` as its base snapshot
+    (``seed.snapshot_id``); it is called again for every check. Level-1 checks run on every
+    source; the level-2 checks are added when ``describe().capability`` is
+    ``lookup_and_store``. Every name is synthetic; nothing here searches or decides."""
+    from kgspin_interface.candidate_source import (
+        CandidateSourceInfo,
+        CandidateStore,
+    )
+    from kgspin_interface.master_growth import GrowthRefused, MakerObservation, MasterStateRef
+
+    seeds = candidate_source_seeds()
+
+    def describe() -> None:
+        source = make_source(seeds["store"])
+        info = source.describe()
+        assert isinstance(info, CandidateSourceInfo), "describe() returns CandidateSourceInfo"
+        is_store = isinstance(source, CandidateStore)
+        assert is_store == (info.capability == "lookup_and_store"), (
+            f"capability {info.capability!r} does not match the methods "
+            f"(state/held/apply {'present' if is_store else 'absent'})")
+
+    def shapes_and_order() -> None:
+        for name in ("order", "exact"):
+            seed = seeds[name]
+            source = make_source(seed)
+            _kit_check_lookup_rules(_kit_lookup(source, KIT_QUERY), seed,
+                                    source.describe().score_scale)
+
+    def ties_kept() -> None:
+        ids = set(_kit_ids(_kit_lookup(make_source(seeds["order"]), KIT_QUERY)))
+        kept = sorted(ids & set(KIT_TIE_IDS))
+        assert kept in ([], list(KIT_TIE_IDS)), \
+            f"five masters with one name tie for any source; got {kept} of them (a tie is " \
+            "kept whole at the cut, never split)"
+
+    def exact_fetch() -> None:
+        ids = _kit_ids(_kit_lookup(make_source(seeds["exact"]), KIT_QUERY))
+        for want in ("zz-exact", "zz-alias"):
+            assert want in ids, f"{want} equals the query under raw_name_of and must be " \
+                "fetched past any cut"
+        order_ids = _kit_ids(_kit_lookup(make_source(seeds["order"]), KIT_QUERY))
+        assert "m-a" in order_ids, "the exact-name master m-a is missing"
+        assert "x-a" not in order_ids, "x-a is of another family"
+
+    def overflow() -> None:
+        source = make_source(seeds["overflow"])
+        try:
+            result = _kit_lookup(source, KIT_QUERY)
+        except GrowthRefused as exc:
+            assert exc.reason == "candidate_overflow", f"refused {exc.reason}, not " \
+                "candidate_overflow"
+            return
+        raise AssertionError(f"more exact masters than the ceiling: refuse candidate_overflow, "
+                             f"never cut (returned {len(result)})")
+
+    def score_scale() -> None:
+        from kgspin_interface.master_growth import source_score_ppm
+
+        for name in ("order", "exact"):
+            source = make_source(seeds[name])
+            scale = source.describe().score_scale
+            for c in _kit_lookup(source, KIT_QUERY):
+                if c.source_score is None and c.source_score_ppm is None:
+                    continue
+                assert scale is not None, \
+                    f"no score scale declared, yet {c.master_id} carries a source score"
+                assert c.source_score is not None and c.source_score_ppm is not None, \
+                    f"{c.master_id}: the raw source_score and source_score_ppm come together"
+                try:
+                    want = source_score_ppm(c.source_score, scale)
+                except GrowthRefused as exc:
+                    raise AssertionError(f"{c.master_id}: raw score {c.source_score} is not on "
+                                         f"the declared scale ({exc})") from exc
+                assert c.source_score_ppm == want, (
+                    f"{c.master_id}: source_score_ppm {c.source_score_ppm} is not the raw score "
+                    f"{c.source_score} normalised on the declared scale ({want})")
+
+    def deterministic() -> None:
+        for name in ("order", "exact"):
+            seed = seeds[name]
+            one, two = make_source(seed), make_source(seed.reordered())
+            first = _kit_bytes(_kit_lookup(one, KIT_QUERY))
+            assert first == _kit_bytes(_kit_lookup(one, KIT_QUERY)), \
+                f"{name}: two lookups give different bytes"
+            assert first == _kit_bytes(_kit_lookup(two, KIT_QUERY)), \
+                f"{name}: insertion order changes the result"
+
+    checks = [SourceCheck(n, f) for n, f in (
+        ("describe", describe), ("shapes_and_order", shapes_and_order),
+        ("ties_kept", ties_kept), ("exact_fetch", exact_fetch), ("overflow", overflow),
+        ("score_scale", score_scale), ("deterministic", deterministic))]
+    if make_source(seeds["store"]).describe().capability != "lookup_and_store":
+        return checks
+
+    def fresh() -> Any:
+        return make_source(seeds["store"])
+
+    def visible_block() -> Any:
+        return _kit_block(writes=(_kit_create(KIT_NEW_NAME, 1, ("maker-1",)),
+                                  _kit_alias("s-a", KIT_ALIAS_NAME, 2)),
+                          observations=(MakerObservation(master_id="s-a", makers=("maker-3",),
+                                                         decision_id=f"{2:064x}", seq=2),))
+
+    def state() -> None:
+        source = fresh()
+        before = source.state()
+        assert isinstance(before, MasterStateRef), "state() returns a MasterStateRef"
+        assert before.snapshot_id == seeds["store"].snapshot_id, "state() names another snapshot"
+        _kit_lookup(source, KIT_QUERY)
+        assert source.state() == before, "a lookup moved the master state"
+
+    def apply_visible() -> None:
+        source = fresh()
+        before = source.state()
+        source.apply(visible_block())
+        after = source.state()
+        assert after.snapshot_id == before.snapshot_id, "apply moved the base snapshot"
+        assert after.growth_log_position == before.growth_log_position + 3, \
+            "every write, held row and observation is one log op"
+        created = [c for c in _kit_lookup(source, KIT_NEW_NAME)
+                   if c.master_id == kit_grown_id(KIT_NEW_NAME)]
+        assert created and created[0].origin == "grown", \
+            "a created master is fetched by its exact name, with origin 'grown'"
+        assert created[0].canonical_name == KIT_NEW_NAME
+        grown = [c for c in _kit_lookup(source, KIT_ALIAS_NAME) if c.master_id == "s-a"]
+        assert grown and KIT_ALIAS_NAME in grown[0].grown_aliases, \
+            "a grown alias is fetched by its exact name and listed in grown_aliases"
+        if grown[0].makers is not None:
+            assert {"maker-1", "maker-3"} <= set(grown[0].makers), \
+                "an observation adds its makers to the master's maker index"
+
+    def held_prior_only() -> None:
+        source, wb = fresh(), kit_grown_id(KIT_HELD_NAME)
+        a, b, c = KIT_DOCS
+        source.apply(_kit_block(held=(_kit_held(a, KIT_GENRES[0], ("maker-1",)),)))
+        mine = source.held(wb, doc_id=a)
+        assert mine is None or mine.documents == 0, "a document never counts itself"
+        seen = source.held(wb, doc_id=b)
+        assert seen is not None and (seen.documents, seen.genres) == (1, (KIT_GENRES[0],)), \
+            f"one prior document in {KIT_GENRES[0]}, got {seen}"
+        assert [(m.maker_id, m.documents) for m in seen.maker_documents] == [("maker-1", 1)]
+        source.apply(_kit_block(held=(_kit_held(b, KIT_GENRES[1], ("maker-1",)),)))
+        both = source.held(wb, doc_id=c)
+        assert both is not None and (both.documents, both.genres) == (2, KIT_GENRES), \
+            f"two prior documents, two genres, got {both}"
+        assert [(m.maker_id, m.documents) for m in both.maker_documents] == [("maker-1", 2)]
+        again = source.held(wb, doc_id=b)
+        assert again is not None and again.documents == 1, \
+            "counts for a document leave that document's own rows out"
+
+    def apply_all_or_nothing() -> None:
+        source = fresh()
+        source.apply(_kit_block(writes=(_kit_create(KIT_NEW_NAME, 1),)))
+        before = source.state()
+        wb = kit_grown_id(KIT_HELD_NAME)
+        foreign = _kit_alias("s-a", KIT_REFUSED_NAME, 3).model_copy(
+            update={"type_family": KIT_OTHER_FAMILY})
+        for bad in (
+            _kit_block(writes=(_kit_create(KIT_REFUSED_NAME, 1), _kit_create(KIT_NEW_NAME, 2))),
+            _kit_block(writes=(_kit_create(KIT_REFUSED_NAME, 1),
+                               _kit_alias("no-such-master", KIT_REFUSED_NAME, 2))),
+            _kit_block(writes=(_kit_alias("s-a", KIT_ALIAS_NAME, 1), _kit_create(KIT_NEW_NAME, 4)),
+                       held=(_kit_held(KIT_DOCS[1], KIT_GENRES[0], ("maker-1",), seq=2),),
+                       observations=(MakerObservation(master_id="s-a", makers=("maker-3",),
+                                                      decision_id=f"{3:064x}", seq=3),)),
+            _kit_block(writes=(foreign,),
+                       held=(_kit_held(KIT_DOCS[1], KIT_GENRES[0], ("maker-1",), seq=1),)),
+        ):
+            try:
+                source.apply(bad)
+            except GrowthRefused as exc:
+                assert exc.reason == "growth_refused", f"refused {exc.reason}"
+            else:
+                raise AssertionError("a write that contradicts the source is refused "
+                                     "(growth_refused)")
+            assert source.state() == before, "a refused block changed the master state"
+            assert kit_grown_id(KIT_REFUSED_NAME) not in _kit_ids(
+                _kit_lookup(source, KIT_REFUSED_NAME)), "a refused block left a write behind"
+            assert source.held(wb, doc_id=KIT_DOCS[2]) is None, \
+                "a refused block left a held row behind"
+            alias = [c for c in _kit_lookup(source, KIT_ALIAS_NAME) if c.master_id == "s-a"]
+            assert not alias or KIT_ALIAS_NAME not in alias[0].grown_aliases, \
+                "a refused block left an alias behind"
+            if alias and alias[0].makers is not None:
+                assert "maker-3" not in alias[0].makers, \
+                    "a refused block left an observation behind"
+
+    def twice_run() -> None:
+        runs = []
+        for _ in range(2):
+            source = fresh()
+            source.apply(visible_block())
+            source.apply(_kit_block(held=(_kit_held(KIT_DOCS[0], KIT_GENRES[0], ()),)))
+            held = source.held(kit_grown_id(KIT_HELD_NAME), doc_id=KIT_DOCS[1])
+            runs.append((source.state().model_dump(),
+                         [_kit_bytes(_kit_lookup(source, q)) for q in seeds["store"].queries],
+                         held.model_dump() if held is not None else None))
+        assert runs[0] == runs[1], "the same seed and blocks give a different state or result"
+
+    return checks + [SourceCheck(n, f) for n, f in (
+        ("state", state), ("apply_visible", apply_visible),
+        ("held_prior_only", held_prior_only), ("apply_all_or_nothing", apply_all_or_nothing),
+        ("twice_run", twice_run))]
+
 
 #: 0.58.0: frozen 0.57.1 payloads, dumped by the 0.57.1 code (``origin/main`` at e1ad26c;
 #: no ``v0.57.1`` tag exists) from an archive of that tree: the ingest-time ``IngestRequest``,
@@ -2817,20 +3515,35 @@ def round_trip_pre_058_payloads() -> list[tuple[str, bool]]:
 
 
 __all__ += [
+    "CandidateSourceSeed",
+    "FIXTURE_GENRE",
     "FIXTURE_GROWN_AUTHORITY",
-    "FIXTURE_GROWTH_CRITERIA_NAME",
     "FIXTURE_GROWTH_FAMILY",
     "FIXTURE_GROWTH_TYPE",
+    "FIXTURE_MAKER_ID",
     "FIXTURE_MASTER_ID_B",
+    "FIXTURE_SOURCE_NAME",
     "GROWTH_CASES",
     "GrowthCase",
+    "KIT_FAMILY",
+    "KIT_TYPE",
+    "ScriptedCandidateLookup",
+    "ScriptedCandidateStore",
+    "ScriptedHit",
+    "SeedMaster",
+    "SourceCheck",
+    "candidate_source_conformance",
+    "candidate_source_seeds",
+    "fixture_growth_artifact",
     "fixture_growth_candidate_set",
-    "fixture_growth_criteria",
-    "fixture_growth_declarations",
     "fixture_growth_decision",
     "fixture_growth_document",
     "fixture_growth_master_set",
+    "fixture_growth_output",
+    "fixture_growth_settings",
+    "fixture_growth_settings_source",
     "fixture_master_state",
+    "kit_grown_id",
     "round_trip_pre_058_payloads",
 ]
 

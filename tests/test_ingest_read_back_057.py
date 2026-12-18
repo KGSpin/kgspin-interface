@@ -361,7 +361,7 @@ def test_drift_against_0560_names_exactly_the_added_fields() -> None:
     lines = describe_master_contract_drift(pinned["field_sets"])
     assert lines[0].startswith("master contract drift")
     # 0.58.0 adds the growth fields and models on top (pinned against 0.57.1 in
-    # tests/test_master_growth_058.py)
+    # tests/test_master_growth_060.py)
     assert sorted(lines[1:]) == sorted({
         "Entity: added model (fields ['binding_master_version'])",
         "IngestResult: added binding_service_hash",
@@ -388,7 +388,7 @@ def test_exports() -> None:
     import kgspin_interface
     import kgspin_interface.testing as testing
 
-    assert kgspin_interface.__version__ == "0.59.1"
+    assert kgspin_interface.__version__ == "0.60.0"
     for name in ("INGEST_READ_BACK_CASES", "IngestReadBackCase", "FIXTURE_AMBIGUOUS",
                  "FIXTURE_OUT_OF_COVERAGE", "FIXTURE_BINDING_SERVICE_HASH",
                  "round_trip_pre_057_payloads"):

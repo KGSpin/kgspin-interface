@@ -8,7 +8,7 @@ constant that crosses a repo boundary lives here. Runtime dependency surface is
 can pin it without pulling a transitive graph.
 
 <!-- BEGIN GENERATED: readme-version (scripts/gen_models_doc.py) -->
-Version: `0.59.1`.
+Version: `0.60.0`.
 <!-- END GENERATED: readme-version -->
 
 ## Mission
@@ -78,12 +78,13 @@ implementations, registry persistence) live in the consuming repos.
 ### Public surface
 
 <!-- BEGIN GENERATED: readme-surface (scripts/gen_models_doc.py) -->
-Public surface at **0.59.1** — 406 names in `__all__`, from 39 modules. Per-symbol index: [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md#export-index).
+Public surface at **0.60.0** — 436 names in `__all__`, from 40 modules. Per-symbol index: [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md#export-index).
 
 | Module | Names |
 |---|---:|
 | [`backend_factory`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/backend_factory.py) | 3 |
 | [`bundle`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/bundle.py) | 11 |
+| [`candidate_source`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/candidate_source.py) | 6 |
 | [`compiled_lists`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/compiled_lists.py) | 44 |
 | [`config.flags`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/config/flags.py) | 3 |
 | [`domain_ontology`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/domain_ontology.py) | 22 |
@@ -106,7 +107,7 @@ Public surface at **0.59.1** — 406 names in `__all__`, from 39 modules. Per-sy
 | [`master_binding`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_binding.py) | 32 |
 | [`master_contract`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_contract.py) | 2 |
 | [`master_diff`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_diff.py) | 7 |
-| [`master_growth`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_growth.py) | 35 |
+| [`master_growth`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_growth.py) | 59 |
 | [`master_promotion`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_promotion.py) | 8 |
 | [`master_snapshot`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/master_snapshot.py) | 7 |
 | [`models`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/models.py) | 9 |
@@ -362,6 +363,7 @@ The public import surface is pinned in
 In-depth docs:
 
 - [docs/protocols/](https://github.com/kgspin/kgspin-interface/blob/main/docs/protocols/README.md) — the four plugin hubs.
+- [docs/protocols/candidate-source.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/protocols/candidate-source.md) — the candidate source protocol for master growth.
 - [docs/versioning.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/versioning.md) — version axes and migration policy.
 - [docs/hashing.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/hashing.md) — canonical hashing and stable ids.
 - [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md) — module-level model map.
