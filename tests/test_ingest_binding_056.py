@@ -415,7 +415,7 @@ def test_drift_against_0551_names_exactly_the_added_fields() -> None:
     assert lines[0].startswith("master contract drift")
     # 0.57.0 adds Entity.binding_master_version and IngestResult.binding_service_hash on top
     # (pinned against the 0.56.0 field sets in tests/test_ingest_read_back_057.py); 0.58.0 adds
-    # the growth fields and models (pinned against 0.57.1 in tests/test_master_growth_058.py)
+    # the growth fields and models (pinned against 0.57.1 in tests/test_master_growth_060.py)
     later = {line for line in _since_0571()
              if not line.startswith(("IngestRequest", "IngestResult"))}
     assert sorted(lines[1:]) == sorted({

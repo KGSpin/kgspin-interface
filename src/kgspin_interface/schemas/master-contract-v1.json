@@ -2,7 +2,7 @@
   "canonical_form": {
     "algorithm": "sha256",
     "encoding": "utf-8",
-    "growth_rule": "0.58.0: growth shapes hold no float: every score and threshold is an integer in parts per million (0..1000000). Tuples are stored in a declared order (aliases sorted; GrowthCandidateSet.candidates by (search_rank, master_id); GrowthDecision.candidates by (-score_ppm, master_id)), and names are NFC as written. A GrowthCandidateSet has no id field; its vector's sha256 is of its canonical wire form without null keys.",
+    "growth_rule": "0.60.0: growth shapes hold no float: every score and threshold is an integer in parts per million (0..1000000); a decimal setting becomes ppm on load. Tuples are stored in a declared order (aliases, makers and genres sorted; GrowthCandidateSet.candidates by (-search_score_ppm, -search_hits, master_id), an unsupplied value last; GrowthDecision.candidates by (-used_ppm, master_id); output lists by seq), and names are NFC as written. A GrowthCandidateSet has no id field; its vector's sha256 is of its canonical wire form without null keys. The settings vector's sha256 is master_growth_settings_hash. A decision's id leaves out each candidate's source_metrics (outside readings may drift). A ScoreScale bound is dumped as decimal text, and a source score travels raw as decimal text beside its ppm.",
     "id_rule": "An id is the sha256 of the canonical form of its id_payload. The id_payload is the wire object with its own id field removed, every null-valued key removed at every depth, and the model's id_excluded fields removed (for MasterSnapshot also each source's 'program'); MasterSnapshot sources are sorted by name.",
     "json": {
       "ensure_ascii": false,
@@ -14,8 +14,31 @@
     },
     "python": "hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=False).encode(\"utf-8\")).hexdigest()"
   },
-  "digest": "22a2df3d85f580cf17735a98b3539ed23d628022f48e7eb9be3062a35ef14293",
+  "digest": "5d227dab1fd87aaea812b61a0c3003a981cefeeed178fca554103076261ea5f1",
   "field_sets": {
+    "AdmissionSettings": {
+      "fields": [
+        "min_documents",
+        "min_genres",
+        "min_same_maker_documents"
+      ]
+    },
+    "AdmissionTest": {
+      "fields": [
+        "observed",
+        "passed",
+        "required",
+        "test"
+      ],
+      "literals": {
+        "test": [
+          "min_documents",
+          "min_genres",
+          "min_relationships",
+          "min_same_maker_documents"
+        ]
+      }
+    },
     "AffectedDocument": {
       "fields": [
         "action",
@@ -39,10 +62,22 @@
       "fields": [
         "edit_similarity_ppm",
         "master_id",
+        "matched_name",
+        "origin",
         "score_ppm",
         "search_rank",
-        "token_overlap_ppm"
-      ]
+        "source_metrics",
+        "source_score_ppm",
+        "token_overlap_ppm",
+        "used_ppm"
+      ],
+      "literals": {
+        "origin": [
+          "document",
+          "grown",
+          "snapshot"
+        ]
+      }
     },
     "Entity": {
       "fields": [
@@ -59,28 +94,26 @@
         "master_version"
       ]
     },
-    "GrowthAdmissionRule": {
-      "fields": [
-        "common_words_hash",
-        "min_relationships",
-        "min_tokens",
-        "single_token_requires_uncommon"
-      ]
-    },
     "GrowthCandidate": {
       "fields": [
         "aliases",
         "canonical_name",
         "entity_type",
         "grown_aliases",
+        "makers",
         "master_id",
         "origin",
+        "search_hits",
         "search_rank",
         "search_score_ppm",
+        "source_metrics",
+        "source_score",
+        "source_score_ppm",
         "type_family"
       ],
       "literals": {
         "origin": [
+          "document",
           "grown",
           "snapshot"
         ]
@@ -93,35 +126,76 @@
         "entity_id",
         "entity_type",
         "format_version",
+        "held",
         "master_before",
         "name",
+        "score_scale",
         "type_family"
-      ]
+      ],
+      "literals": {
+        "format_version": [
+          "2"
+        ]
+      }
     },
     "GrowthDecision": {
       "fields": [
         "candidates",
-        "criteria_hash",
-        "criteria_name",
-        "criteria_version",
         "decision_id",
         "doc_id",
         "entity_id",
         "entity_type",
         "format_version",
-        "growth_log_entry",
-        "master_after",
+        "genre",
+        "makers",
         "master_before",
+        "mode",
         "name",
+        "op",
+        "ranking_used",
         "reason",
         "resulting_id",
+        "seq",
+        "settings_hash",
         "state",
-        "step"
+        "step",
+        "tests",
+        "type_family"
       ],
       "id_excluded": [
         "decision_id"
       ],
       "literals": {
+        "format_version": [
+          "2"
+        ],
+        "mode": [
+          "grow",
+          "off",
+          "snap_only"
+        ],
+        "op": [
+          "alias.grow",
+          "master.create"
+        ],
+        "ranking_used": [
+          "blend",
+          "core",
+          "core_fallback",
+          "source"
+        ],
+        "reason": [
+          "admission_held",
+          "admission_refused",
+          "admitted",
+          "ambiguous_tie",
+          "below_margin",
+          "exact_alias",
+          "fuzzy_alias",
+          "maker_conflict",
+          "same_document_veto",
+          "snap_only"
+        ],
         "state": [
           "ambiguous",
           "bound",
@@ -136,6 +210,19 @@
         ]
       }
     },
+    "GrowthInput": {
+      "fields": [
+        "doc_id",
+        "entities",
+        "format",
+        "genre"
+      ],
+      "literals": {
+        "format": [
+          "kgspin-core-growth-input/1"
+        ]
+      }
+    },
     "GrowthLogEntryRef": {
       "fields": [
         "line_sha256",
@@ -145,22 +232,66 @@
       "literals": {
         "op": [
           "alias.grow",
+          "held",
+          "maker.observe",
           "master.create"
         ]
       }
     },
-    "GrowthMatchRule": {
+    "GrowthOutput": {
       "fields": [
-        "margin_ppm",
-        "threshold_ppm"
+        "format",
+        "held",
+        "observations",
+        "settings_source",
+        "source",
+        "writes"
+      ],
+      "literals": {
+        "format": [
+          "kgspin-core-growth-output/1"
+        ]
+      }
+    },
+    "GrowthWrite": {
+      "fields": [
+        "authority",
+        "decision_id",
+        "entity_type",
+        "makers",
+        "master_id",
+        "name",
+        "op",
+        "seq",
+        "type_family"
+      ],
+      "literals": {
+        "op": [
+          "alias.grow",
+          "master.create"
+        ]
+      }
+    },
+    "HeldEvidence": {
+      "fields": [
+        "documents",
+        "genres",
+        "maker_documents",
+        "would_be_id"
       ]
     },
-    "GrowthShortNameRule": {
+    "HeldRow": {
       "fields": [
-        "margin_ppm",
-        "max_chars",
-        "max_tokens",
-        "threshold_ppm"
+        "decision_id",
+        "doc_id",
+        "entity_id",
+        "entity_type",
+        "genre",
+        "makers",
+        "name",
+        "seq",
+        "type_family",
+        "would_be_id"
       ]
     },
     "IngestRequest": {
@@ -209,6 +340,20 @@
     "LinkDecision": {
       "fields": [
         "resolved_with"
+      ]
+    },
+    "MakerCount": {
+      "fields": [
+        "documents",
+        "maker_id"
+      ]
+    },
+    "MakerObservation": {
+      "fields": [
+        "decision_id",
+        "makers",
+        "master_id",
+        "seq"
       ]
     },
     "MasterAliasChange": {
@@ -282,24 +427,17 @@
         "format_version"
       ]
     },
-    "MasterGrowthCriteria": {
+    "MasterGrowthSettings": {
       "fields": [
         "admission",
-        "criteria_hash",
-        "format_version",
-        "holding",
         "match",
-        "name",
-        "of_record",
-        "short_name",
-        "version"
-      ],
-      "id_excluded": [
-        "criteria_hash"
+        "mode"
       ],
       "literals": {
-        "holding": [
-          "none"
+        "mode": [
+          "grow",
+          "off",
+          "snap_only"
         ]
       }
     },
@@ -352,6 +490,21 @@
         "growth_log_position",
         "snapshot_id"
       ]
+    },
+    "MatchSettings": {
+      "fields": [
+        "blend_weight_ppm",
+        "maker_must_agree",
+        "ranking",
+        "threshold_ppm"
+      ],
+      "literals": {
+        "ranking": [
+          "blend",
+          "core",
+          "source"
+        ]
+      }
     },
     "PromotionApproval": {
       "fields": [
@@ -445,20 +598,11 @@
         "master_version"
       ]
     },
-    "TypeGrowthDeclaration": {
+    "ScoreScale": {
       "fields": [
-        "criteria",
-        "entity_type",
-        "mode",
-        "person_type",
-        "type_family"
-      ],
-      "literals": {
-        "mode": [
-          "curated",
-          "grown"
-        ]
-      }
+        "high",
+        "low"
+      ]
     }
   },
   "format_version": 1,
@@ -474,8 +618,12 @@
             "canonical_name": "Example Org",
             "entity_type": "ORGANIZATION",
             "grown_aliases": [],
+            "makers": [
+              "maker-0001"
+            ],
             "master_id": "master-0001",
             "origin": "snapshot",
+            "search_hits": 2,
             "search_rank": 1,
             "search_score_ppm": 4200000,
             "type_family": "ORG"
@@ -485,8 +633,10 @@
             "canonical_name": "Example Group",
             "entity_type": "ORGANIZATION",
             "grown_aliases": [],
+            "makers": [],
             "master_id": "master-0002",
             "origin": "snapshot",
+            "search_hits": 1,
             "search_rank": 2,
             "search_score_ppm": 2100000,
             "type_family": "ORG"
@@ -495,7 +645,20 @@
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
+        "format_version": 2,
+        "held": {
+          "documents": 1,
+          "genres": [
+            "example_genre"
+          ],
+          "maker_documents": [
+            {
+              "documents": 1,
+              "maker_id": "maker-0001"
+            }
+          ],
+          "would_be_id": "grown:8de991d39a830aa3c8c88ba552ef81d0a9f4e435eb2b08ddaadc7129af427d52"
+        },
         "master_before": {
           "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
@@ -504,7 +667,7 @@
         "type_family": "ORG"
       },
       "model": "GrowthCandidateSet",
-      "sha256": "20e7b2fe1162dfc197c61d079093688b88fc45cb8d287e4143aa80a7668032f1",
+      "sha256": "338050af45f46c2f4cca69caf9b26c89878bc4b6f7afe3dfd008e6a81ec230de",
       "wire": {
         "candidates": [
           {
@@ -515,10 +678,17 @@
             "canonical_name": "Example Org",
             "entity_type": "ORGANIZATION",
             "grown_aliases": [],
+            "makers": [
+              "maker-0001"
+            ],
             "master_id": "master-0001",
             "origin": "snapshot",
+            "search_hits": 2,
             "search_rank": 1,
             "search_score_ppm": 4200000,
+            "source_metrics": null,
+            "source_score": null,
+            "source_score_ppm": null,
             "type_family": "ORG"
           },
           {
@@ -526,121 +696,92 @@
             "canonical_name": "Example Group",
             "entity_type": "ORGANIZATION",
             "grown_aliases": [],
+            "makers": [],
             "master_id": "master-0002",
             "origin": "snapshot",
+            "search_hits": 1,
             "search_rank": 2,
             "search_score_ppm": 2100000,
+            "source_metrics": null,
+            "source_score": null,
+            "source_score_ppm": null,
             "type_family": "ORG"
           }
         ],
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
+        "format_version": 2,
+        "held": {
+          "documents": 1,
+          "genres": [
+            "example_genre"
+          ],
+          "maker_documents": [
+            {
+              "documents": 1,
+              "maker_id": "maker-0001"
+            }
+          ],
+          "would_be_id": "grown:8de991d39a830aa3c8c88ba552ef81d0a9f4e435eb2b08ddaadc7129af427d52"
+        },
         "master_before": {
           "growth_log_head": null,
           "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         },
         "name": "Example Organisation",
+        "score_scale": null,
         "type_family": "ORG"
       }
     },
-    "criteria": {
-      "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-      "id_payload": {
-        "admission": {
-          "common_words_hash": "5555555555555555555555555555555555555555555555555555555555555555",
-          "min_relationships": 1,
-          "min_tokens": 2,
-          "single_token_requires_uncommon": true
-        },
-        "format_version": 1,
-        "holding": "none",
-        "match": {
-          "margin_ppm": 100000,
-          "threshold_ppm": 850000
-        },
-        "name": "example-growth-criteria",
-        "of_record": false,
-        "short_name": {
-          "margin_ppm": 100000,
-          "max_tokens": 1,
-          "threshold_ppm": 1000000
-        },
-        "version": "v1-placeholder"
-      },
-      "model": "MasterGrowthCriteria",
-      "wire": {
-        "admission": {
-          "common_words_hash": "5555555555555555555555555555555555555555555555555555555555555555",
-          "min_relationships": 1,
-          "min_tokens": 2,
-          "single_token_requires_uncommon": true
-        },
-        "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-        "format_version": 1,
-        "holding": "none",
-        "match": {
-          "margin_ppm": 100000,
-          "threshold_ppm": 850000
-        },
-        "name": "example-growth-criteria",
-        "of_record": false,
-        "short_name": {
-          "margin_ppm": 100000,
-          "max_chars": null,
-          "max_tokens": 1,
-          "threshold_ppm": 1000000
-        },
-        "version": "v1-placeholder"
-      }
-    },
     "decision_alias": {
-      "decision_id": "6280f8925e42b97adb74a960f20baa2866c1aad8d1bd7e119adbd6364071efb6",
+      "decision_id": "e29cc49ccb2bf102ba86bb8a656600a317e4bfa56e475a7881131d2574c22d4f",
       "id_payload": {
         "candidates": [
           {
             "edit_similarity_ppm": 920000,
             "master_id": "master-0001",
+            "matched_name": "Example Org",
+            "origin": "snapshot",
             "score_ppm": 920000,
             "search_rank": 1,
-            "token_overlap_ppm": 920000
+            "token_overlap_ppm": 920000,
+            "used_ppm": 920000
           },
           {
             "edit_similarity_ppm": 400000,
             "master_id": "master-0002",
+            "matched_name": "Example Group",
+            "origin": "snapshot",
             "score_ppm": 400000,
             "search_rank": 2,
-            "token_overlap_ppm": 400000
+            "token_overlap_ppm": 400000,
+            "used_ppm": 400000
           }
         ],
-        "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-        "criteria_name": "example-growth-criteria",
-        "criteria_version": "v1-placeholder",
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
-        "growth_log_entry": {
-          "line_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
-          "op": "alias.grow",
-          "position": 1
-        },
-        "master_after": {
-          "growth_log_head": "6666666666666666666666666666666666666666666666666666666666666666",
-          "growth_log_position": 1,
-          "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-        },
+        "format_version": 2,
+        "genre": "example_genre",
+        "makers": [],
         "master_before": {
           "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         },
+        "mode": "grow",
         "name": "Example Organisation",
-        "reason": "fixture:fuzzy_alias",
+        "op": "alias.grow",
+        "ranking_used": "core",
+        "reason": "fuzzy_alias",
         "resulting_id": "master-0001",
+        "seq": 1,
+        "settings_hash": "8dedcf6d9a3a6485004353ffc22af3221f36cb39fba31b6660e8561ade0324d2",
         "state": "bound",
-        "step": "fuzzy_alias"
+        "step": "fuzzy_alias",
+        "tests": [],
+        "type_family": "ORG"
       },
       "model": "GrowthDecision",
       "wire": {
@@ -648,94 +789,120 @@
           {
             "edit_similarity_ppm": 920000,
             "master_id": "master-0001",
+            "matched_name": "Example Org",
+            "origin": "snapshot",
             "score_ppm": 920000,
             "search_rank": 1,
-            "token_overlap_ppm": 920000
+            "source_metrics": null,
+            "source_score_ppm": null,
+            "token_overlap_ppm": 920000,
+            "used_ppm": 920000
           },
           {
             "edit_similarity_ppm": 400000,
             "master_id": "master-0002",
+            "matched_name": "Example Group",
+            "origin": "snapshot",
             "score_ppm": 400000,
             "search_rank": 2,
-            "token_overlap_ppm": 400000
+            "source_metrics": null,
+            "source_score_ppm": null,
+            "token_overlap_ppm": 400000,
+            "used_ppm": 400000
           }
         ],
-        "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-        "criteria_name": "example-growth-criteria",
-        "criteria_version": "v1-placeholder",
-        "decision_id": "6280f8925e42b97adb74a960f20baa2866c1aad8d1bd7e119adbd6364071efb6",
+        "decision_id": "e29cc49ccb2bf102ba86bb8a656600a317e4bfa56e475a7881131d2574c22d4f",
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
-        "growth_log_entry": {
-          "line_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
-          "op": "alias.grow",
-          "position": 1
-        },
-        "master_after": {
-          "growth_log_head": "6666666666666666666666666666666666666666666666666666666666666666",
-          "growth_log_position": 1,
-          "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-        },
+        "format_version": 2,
+        "genre": "example_genre",
+        "makers": [],
         "master_before": {
           "growth_log_head": null,
           "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         },
+        "mode": "grow",
         "name": "Example Organisation",
-        "reason": "fixture:fuzzy_alias",
+        "op": "alias.grow",
+        "ranking_used": "core",
+        "reason": "fuzzy_alias",
         "resulting_id": "master-0001",
+        "seq": 1,
+        "settings_hash": "8dedcf6d9a3a6485004353ffc22af3221f36cb39fba31b6660e8561ade0324d2",
         "state": "bound",
-        "step": "fuzzy_alias"
+        "step": "fuzzy_alias",
+        "tests": [],
+        "type_family": "ORG"
       }
     },
     "decision_created": {
-      "decision_id": "4f72c4d2658a23d7a48c7a4cc27b1cf2966836588c595a4dca348a2b29114882",
+      "decision_id": "1383324b15dd9425b57152328b228f9953e6a76e5559238e374e673a70d58ea9",
       "id_payload": {
         "candidates": [
           {
             "edit_similarity_ppm": 300000,
             "master_id": "master-0001",
+            "matched_name": "Example Org",
+            "origin": "snapshot",
             "score_ppm": 300000,
             "search_rank": 1,
-            "token_overlap_ppm": 300000
+            "token_overlap_ppm": 300000,
+            "used_ppm": 300000
           },
           {
             "edit_similarity_ppm": 300000,
             "master_id": "master-0002",
+            "matched_name": "Example Group",
+            "origin": "snapshot",
             "score_ppm": 300000,
             "search_rank": 2,
-            "token_overlap_ppm": 300000
+            "token_overlap_ppm": 300000,
+            "used_ppm": 300000
           }
         ],
-        "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-        "criteria_name": "example-growth-criteria",
-        "criteria_version": "v1-placeholder",
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
-        "growth_log_entry": {
-          "line_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
-          "op": "master.create",
-          "position": 2
-        },
-        "master_after": {
-          "growth_log_head": "8888888888888888888888888888888888888888888888888888888888888888",
-          "growth_log_position": 2,
-          "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-        },
+        "format_version": 2,
+        "genre": "example_genre",
+        "makers": [],
         "master_before": {
-          "growth_log_head": "6666666666666666666666666666666666666666666666666666666666666666",
-          "growth_log_position": 1,
+          "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         },
-        "name": "Northwind Example Trust",
-        "reason": "fixture:admitted",
-        "resulting_id": "grown:6638f6fcf750eacce5aa5b069431fec170e91a851cc7883237929ed3389a9dc0",
+        "mode": "grow",
+        "name": "Quillmere Example Trust",
+        "op": "master.create",
+        "ranking_used": "core",
+        "reason": "admitted",
+        "resulting_id": "grown:81df87b766108f681be303d139285346ceb7706ece2b1fe749beb2f6343127bd",
+        "seq": 1,
+        "settings_hash": "8dedcf6d9a3a6485004353ffc22af3221f36cb39fba31b6660e8561ade0324d2",
         "state": "bound",
-        "step": "admitted"
+        "step": "admitted",
+        "tests": [
+          {
+            "observed": 1,
+            "passed": true,
+            "required": 1,
+            "test": "min_documents"
+          },
+          {
+            "observed": 1,
+            "passed": true,
+            "required": 1,
+            "test": "min_genres"
+          },
+          {
+            "observed": 0,
+            "passed": true,
+            "required": 0,
+            "test": "min_same_maker_documents"
+          }
+        ],
+        "type_family": "ORG"
       },
       "model": "GrowthDecision",
       "wire": {
@@ -743,46 +910,71 @@
           {
             "edit_similarity_ppm": 300000,
             "master_id": "master-0001",
+            "matched_name": "Example Org",
+            "origin": "snapshot",
             "score_ppm": 300000,
             "search_rank": 1,
-            "token_overlap_ppm": 300000
+            "source_metrics": null,
+            "source_score_ppm": null,
+            "token_overlap_ppm": 300000,
+            "used_ppm": 300000
           },
           {
             "edit_similarity_ppm": 300000,
             "master_id": "master-0002",
+            "matched_name": "Example Group",
+            "origin": "snapshot",
             "score_ppm": 300000,
             "search_rank": 2,
-            "token_overlap_ppm": 300000
+            "source_metrics": null,
+            "source_score_ppm": null,
+            "token_overlap_ppm": 300000,
+            "used_ppm": 300000
           }
         ],
-        "criteria_hash": "94c8a95bd14848ef279a7385140228f3e223dd20449040a4c663e7ece4f5b9cb",
-        "criteria_name": "example-growth-criteria",
-        "criteria_version": "v1-placeholder",
-        "decision_id": "4f72c4d2658a23d7a48c7a4cc27b1cf2966836588c595a4dca348a2b29114882",
+        "decision_id": "1383324b15dd9425b57152328b228f9953e6a76e5559238e374e673a70d58ea9",
         "doc_id": "doc-0001",
         "entity_id": "obj-0001",
         "entity_type": "ORGANIZATION",
-        "format_version": 1,
-        "growth_log_entry": {
-          "line_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
-          "op": "master.create",
-          "position": 2
-        },
-        "master_after": {
-          "growth_log_head": "8888888888888888888888888888888888888888888888888888888888888888",
-          "growth_log_position": 2,
-          "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
-        },
+        "format_version": 2,
+        "genre": "example_genre",
+        "makers": [],
         "master_before": {
-          "growth_log_head": "6666666666666666666666666666666666666666666666666666666666666666",
-          "growth_log_position": 1,
+          "growth_log_head": null,
+          "growth_log_position": 0,
           "snapshot_id": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         },
-        "name": "Northwind Example Trust",
-        "reason": "fixture:admitted",
-        "resulting_id": "grown:6638f6fcf750eacce5aa5b069431fec170e91a851cc7883237929ed3389a9dc0",
+        "mode": "grow",
+        "name": "Quillmere Example Trust",
+        "op": "master.create",
+        "ranking_used": "core",
+        "reason": "admitted",
+        "resulting_id": "grown:81df87b766108f681be303d139285346ceb7706ece2b1fe749beb2f6343127bd",
+        "seq": 1,
+        "settings_hash": "8dedcf6d9a3a6485004353ffc22af3221f36cb39fba31b6660e8561ade0324d2",
         "state": "bound",
-        "step": "admitted"
+        "step": "admitted",
+        "tests": [
+          {
+            "observed": 1,
+            "passed": true,
+            "required": 1,
+            "test": "min_documents"
+          },
+          {
+            "observed": 1,
+            "passed": true,
+            "required": 1,
+            "test": "min_genres"
+          },
+          {
+            "observed": 0,
+            "passed": true,
+            "required": 0,
+            "test": "min_same_maker_documents"
+          }
+        ],
+        "type_family": "ORG"
       }
     },
     "diff": {
@@ -861,15 +1053,15 @@
     "grown_master_id": {
       "id_payload": {
         "authority": "grown",
-        "name": "northwind example trust",
+        "name": "quillmere example trust",
         "type_family": "ORG"
       },
       "inputs": {
         "authority": "grown",
-        "name": "  Northwind  Example TRUST ",
+        "name": "  Quillmere  Example TRUST ",
         "type_family": "ORG"
       },
-      "master_id": "grown:6638f6fcf750eacce5aa5b069431fec170e91a851cc7883237929ed3389a9dc0",
+      "master_id": "grown:81df87b766108f681be303d139285346ceb7706ece2b1fe749beb2f6343127bd",
       "rule": "authority + ':' + sha256(canonical JSON of id_payload); id_payload.name is the name NFC-normalised, whitespace-collapsed and casefolded; no base snapshot"
     },
     "manifest": {
@@ -935,6 +1127,124 @@
           }
         ],
         "stoplist_hash": null
+      }
+    },
+    "output": {
+      "id_payload": {
+        "format": "kgspin-core-growth-output/1",
+        "held": [
+          {
+            "decision_id": "3333333333333333333333333333333333333333333333333333333333333333",
+            "doc_id": "doc-0001",
+            "entity_id": "obj-0003",
+            "entity_type": "ORGANIZATION",
+            "genre": "example_genre",
+            "makers": [],
+            "name": "Sample Pending Name",
+            "seq": 3,
+            "type_family": "ORG",
+            "would_be_id": "grown:145332227e86647df712f731efb62b1145bafcc5035888fa92ee5874147bd39f"
+          }
+        ],
+        "observations": [
+          {
+            "decision_id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "master-0001",
+            "seq": 1
+          }
+        ],
+        "settings_source": "artifact",
+        "source": "scripted-source",
+        "writes": [
+          {
+            "authority": "example-kind",
+            "decision_id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "entity_type": "ORGANIZATION",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "master-0001",
+            "name": "Example Organisation",
+            "op": "alias.grow",
+            "seq": 1,
+            "type_family": "ORG"
+          },
+          {
+            "authority": "grown",
+            "decision_id": "2222222222222222222222222222222222222222222222222222222222222222",
+            "entity_type": "ORGANIZATION",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "grown:81df87b766108f681be303d139285346ceb7706ece2b1fe749beb2f6343127bd",
+            "name": "Quillmere Example Trust",
+            "op": "master.create",
+            "seq": 2,
+            "type_family": "ORG"
+          }
+        ]
+      },
+      "model": "GrowthOutput",
+      "sha256": "b60225531feeadbf2d51948cd86d4ca5a647ea0f338aba8b1dfdf5be1442d354",
+      "wire": {
+        "format": "kgspin-core-growth-output/1",
+        "held": [
+          {
+            "decision_id": "3333333333333333333333333333333333333333333333333333333333333333",
+            "doc_id": "doc-0001",
+            "entity_id": "obj-0003",
+            "entity_type": "ORGANIZATION",
+            "genre": "example_genre",
+            "makers": [],
+            "name": "Sample Pending Name",
+            "seq": 3,
+            "type_family": "ORG",
+            "would_be_id": "grown:145332227e86647df712f731efb62b1145bafcc5035888fa92ee5874147bd39f"
+          }
+        ],
+        "observations": [
+          {
+            "decision_id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "master-0001",
+            "seq": 1
+          }
+        ],
+        "settings_source": "artifact",
+        "source": "scripted-source",
+        "writes": [
+          {
+            "authority": "example-kind",
+            "decision_id": "1111111111111111111111111111111111111111111111111111111111111111",
+            "entity_type": "ORGANIZATION",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "master-0001",
+            "name": "Example Organisation",
+            "op": "alias.grow",
+            "seq": 1,
+            "type_family": "ORG"
+          },
+          {
+            "authority": "grown",
+            "decision_id": "2222222222222222222222222222222222222222222222222222222222222222",
+            "entity_type": "ORGANIZATION",
+            "makers": [
+              "maker-0001"
+            ],
+            "master_id": "grown:81df87b766108f681be303d139285346ceb7706ece2b1fe749beb2f6343127bd",
+            "name": "Quillmere Example Trust",
+            "op": "master.create",
+            "seq": 2,
+            "type_family": "ORG"
+          }
+        ]
       }
     },
     "receipt": {
@@ -1056,6 +1366,37 @@
         "rule_version": "rules-1",
         "sample": "out_of_sample",
         "snapshot_id": "52e4b5e361a9d93186f6f9ed91b300785077951657a0ff46de1e6fe404cd0ab1"
+      }
+    },
+    "settings": {
+      "id_payload": {
+        "admission": {
+          "min_documents": 1,
+          "min_genres": 1,
+          "min_same_maker_documents": 0
+        },
+        "match": {
+          "maker_must_agree": false,
+          "ranking": "core",
+          "threshold_ppm": 850000
+        },
+        "mode": "grow"
+      },
+      "model": "MasterGrowthSettings",
+      "sha256": "8dedcf6d9a3a6485004353ffc22af3221f36cb39fba31b6660e8561ade0324d2",
+      "wire": {
+        "admission": {
+          "min_documents": 1,
+          "min_genres": 1,
+          "min_same_maker_documents": 0
+        },
+        "match": {
+          "blend_weight_ppm": null,
+          "maker_must_agree": false,
+          "ranking": "core",
+          "threshold_ppm": 850000
+        },
+        "mode": "grow"
       }
     }
   }

@@ -1,8 +1,8 @@
-"""0.58.0: growth on the ingest shapes and in the fake.
+"""0.58.0 (format 2 since 0.60.0): growth on the ingest shapes and in the fake.
 
 The carrier fields (``master_growth``, ``growth_decision``, ``growth_by_step``,
 ``master_after``), the unchanged binding-conflict rule, the pre-0.58 round trip, and the fake's
-grown path (``FixtureBinder`` + ``InMemoryIngest``).
+growth path (``FixtureBinder`` + ``InMemoryIngest`` + its scripted candidate source).
 """
 
 from __future__ import annotations
@@ -25,16 +25,19 @@ from kgspin_interface.ingest import (
     sidecar_kinds,
 )
 from kgspin_interface.master_binding import MasterBinding, ProvisionalKey, raw_name_of
+from kgspin_interface.master_growth import GROWN_AUTHORITY, grown_master_id
 from kgspin_interface.testing import (
     FIXTURE_BIND_MASTER_VERSION,
+    FIXTURE_GENRE,
+    FIXTURE_GROWTH_FAMILY,
     FIXTURE_MASTER_ID,
+    FIXTURE_MASTER_ID_B,
     GROWTH_CASES,
     FixtureBinder,
     FixtureChunker,
     GrowthCase,
     InMemoryIngest,
     fixture_growth_decision,
-    fixture_growth_declarations,
     fixture_growth_document,
     fixture_ingest_request,
     fixture_master_state,
@@ -64,10 +67,14 @@ def _binding(decision: Any, **changes: Any) -> MasterBinding:
     return MasterBinding(**common)
 
 
-def _store(binder: Any, case: GrowthCase | None = None) -> InMemoryIngest:
-    store = InMemoryIngest(DEST, chunker=FixtureChunker(), binder=binder)
-    store.ingest_master((case or GROWTH_CASES[0]).master_set(), DEST)
-    return store
+ORG, NEW, HELD = "Example Organisation", "Quillmere Example Trust", "Sample Pending Name"
+NEW_ID = grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, NEW)
+
+
+def _case(script: dict[str, str], **kwargs: Any) -> GrowthCase:
+    return GrowthCase("t", documents=(), script=script, expect={},
+                      answers={ORG: (FIXTURE_MASTER_ID, FIXTURE_MASTER_ID_B), NEW: (NEW_ID,)},
+                      **kwargs)
 
 
 def _request(doc: Any, growth: str | None = "on") -> IngestRequest:
@@ -94,7 +101,7 @@ def test_growth_requires_bind_master_version() -> None:
 
 
 def test_growth_decision_agrees_with_binding() -> None:
-    for step in ("exact_alias", "fuzzy_alias", "admitted", "none", "ambiguous"):
+    for step in ("exact_alias", "fuzzy_alias", "admitted", "none", "ambiguous", "held"):
         decision = fixture_growth_decision(step)
         record = BindingRecord(ledger_event_id="bind-1", binding=_binding(decision),
                                growth_decision=decision)
@@ -170,69 +177,99 @@ def test_round_trip_pre_058_payloads() -> None:
     assert all(ok for _, ok in pairs), [name for name, ok in pairs if not ok]
 
 
-# --- the fake learns the grown path ----------------------------------------------------------
+# --- the fake's growth path ------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("case", GROWTH_CASES, ids=lambda c: c.name)
 def test_fake_runs_growth_cases(case: GrowthCase) -> None:
-    store = _store(case.binder(), case)
+    store = case.store(DEST)
     results = case.run(store, DEST)
     assert case.check(store, results) == []
 
 
 def test_fake_alias_then_exact_on_second_arrival() -> None:
-    org = "Example Organisation"
-    store = _store(FixtureBinder({}, declarations=fixture_growth_declarations(),
-                                 growth={org: "fuzzy_alias"}))
-    rb = store.ingest_extract(_request(fixture_growth_document("doc-000b", (org,))))
-    rc = store.ingest_extract(_request(fixture_growth_document("doc-000c", (org,))))
+    store = _case({ORG: "fuzzy_alias"}).store(DEST)
+    rb = store.ingest_extract(_request(fixture_growth_document("doc-000b", (ORG,))))
+    rc = store.ingest_extract(_request(fixture_growth_document("doc-000c", (ORG,))))
     b = store.bindings_of_record["doc-000b"]["obj-0001"]
     c = store.bindings_of_record["doc-000c"]["obj-0001"]
     assert (b.growth_decision.step, b.binding.rule) == ("fuzzy_alias", "fuzzy_alias")
+    assert (b.growth_decision.op, b.growth_decision.seq) == ("alias.grow", 1)
+    assert b.growth_decision.genre == FIXTURE_GENRE
     assert b.binding.master_id == c.binding.master_id == FIXTURE_MASTER_ID
     assert (c.growth_decision.step, c.binding.rule) == ("exact_alias", "exact_alias")
+    assert c.growth_decision.op is None
     assert rb.growth_by_step == {"exact_alias": 0, "fuzzy_alias": 1, "admitted": 0, "none": 0}
     assert rb.master_after.growth_log_position == 1 == rc.master_after.growth_log_position
-    assert c.growth_decision.master_before == c.growth_decision.master_after == rb.master_after
-    # every binding names the base snapshot; the entity row reads the new rung
+    # every decision of a document names the document-start state; the next document starts
+    # where the previous one's log ended
+    assert b.growth_decision.master_before.growth_log_position == 0
+    assert c.growth_decision.master_before == rb.master_after
     assert {b.binding.master_version, c.binding.master_version} == {FIXTURE_BIND_MASTER_VERSION}
     assert store.get_entity("obj-0001").binding_state in ("bound:exact_alias",
                                                           "bound:fuzzy_alias")
-    log = store.growth_logs[FIXTURE_BIND_MASTER_VERSION]
-    assert [e["op"] for e in log] == ["alias.grow"]
-    assert log[0]["payload"]["alias_kind"] == "grown"
-    # the LOCATION (curated) entity gets no growth decision and no binding
+    source = store.growth_sources[FIXTURE_BIND_MASTER_VERSION]
+    assert [e["op"] for e in source.log] == ["alias.grow"]
+    assert source.log[0]["payload"]["decision_id"] == b.growth_decision.decision_id
+    # the LOCATION entity's type does not grow: no growth decision and no binding
     assert "obj-0999" not in store.bindings_of_record["doc-000b"]
 
 
 def test_fake_created_entity_canonical_first_inserted() -> None:
-    first, second = "Northwind Example Trust", "Northwind Example Trust"
-    store = _store(FixtureBinder({}, declarations=fixture_growth_declarations(),
-                                 growth={first: "admitted"}))
-    store.ingest_extract(_request(fixture_growth_document("doc-0001", (first,))))
-    store.ingest_extract(_request(fixture_growth_document("doc-0002", (second,))))
+    store = _case({NEW: "admitted"}).store(DEST)
+    store.ingest_extract(_request(fixture_growth_document("doc-0001", (NEW,))))
+    store.ingest_extract(_request(fixture_growth_document("doc-0002", (NEW,))))
     a = store.bindings_of_record["doc-0001"]["obj-0001"]
     b = store.bindings_of_record["doc-0002"]["obj-0001"]
     assert (a.growth_decision.step, a.binding.rule) == ("admitted", "grown_entity")
-    assert a.growth_decision.growth_log_entry.op == "master.create"
+    assert a.growth_decision.op == "master.create"
+    assert [t.test for t in a.growth_decision.tests] == [
+        "min_documents", "min_genres", "min_same_maker_documents"]
     assert b.growth_decision.step == "exact_alias"
-    assert a.binding.master_id == b.binding.master_id
-    master = store.targets[("entity", a.binding.master_id)]
-    assert master["name"] == first and master["master_type"] is not None
-    cset_origin = [e for e in store.grown[FIXTURE_BIND_MASTER_VERSION]["masters"]]
-    assert cset_origin == [a.binding.master_id]
+    assert a.binding.master_id == b.binding.master_id == NEW_ID
+    master = store.targets[("entity", NEW_ID)]
+    assert master["name"] == NEW and master["master_type"] is not None
+    found = store.growth_sources[FIXTURE_BIND_MASTER_VERSION].lookup(
+        NEW, "ORGANIZATION", FIXTURE_GROWTH_FAMILY, doc_id="doc-0003")
+    assert [(c.master_id, c.origin) for c in found] == [(NEW_ID, "grown")]
+
+
+def test_fake_held_row_counts_for_later_documents_only() -> None:
+    store = _case({HELD: "held"}).store(DEST)
+    result = store.ingest_extract(_request(fixture_growth_document("doc-0001", (HELD,))))
+    record = store.bindings_of_record["doc-0001"]["obj-0001"]
+    decision = record.growth_decision
+    assert (decision.reason, decision.op, record.binding.state) == (
+        "admission_held", None, "unmastered:no_match")
+    assert result.master_after.growth_log_position == 1
+    source = store.growth_sources[FIXTURE_BIND_MASTER_VERSION]
+    wb = grown_master_id(GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY, HELD)
+    assert source.held(wb, doc_id="doc-0001") is None
+    later = source.held(wb, doc_id="doc-0002")
+    assert later is not None and (later.documents, later.genres) == (1, (FIXTURE_GENRE,))
+
+
+def test_fake_snap_only_never_adds() -> None:
+    from kgspin_interface.testing import fixture_growth_settings
+
+    snap = fixture_growth_settings(mode="snap_only", admission=None)
+    store = _case({ORG: "fuzzy_alias", NEW: "admitted"}, settings=snap).store(DEST)
+    result = store.ingest_extract(_request(fixture_growth_document("doc-0001", (ORG, NEW))))
+    org = store.bindings_of_record["doc-0001"]["obj-0001"].growth_decision
+    new = store.bindings_of_record["doc-0001"]["obj-0002"].growth_decision
+    assert (org.step, org.mode, org.op) == ("fuzzy_alias", "snap_only", None)
+    assert (new.step, new.reason) == ("none", "snap_only")
+    assert result.master_after.growth_log_position == 0  # nothing written
+    assert [org.seq, new.seq] == [1, 2]
 
 
 def test_fake_frozen_reload_no_growth() -> None:
-    org = "Example Organisation"
-    binder = FixtureBinder({}, declarations=fixture_growth_declarations(),
-                           growth={org: "fuzzy_alias"})
-    store = _store(binder)
-    grown = store.ingest_extract(_request(fixture_growth_document("doc-0001", (org,))))
+    store = _case({ORG: "fuzzy_alias"}).store(DEST)
+    grown = store.ingest_extract(_request(fixture_growth_document("doc-0001", (ORG,))))
     assert grown.master_after.growth_log_position == 1
-    frozen = store.ingest_extract(_request(fixture_growth_document("doc-0002", (org,)), "off"))
+    frozen = store.ingest_extract(_request(fixture_growth_document("doc-0002", (ORG,)), "off"))
     assert frozen.growth_by_step is None and frozen.master_after is None
-    assert len(store.growth_logs[FIXTURE_BIND_MASTER_VERSION]) == 1  # position unchanged
+    assert len(store.growth_sources[FIXTURE_BIND_MASTER_VERSION].log) == 1  # unchanged
     record = store.bindings_of_record["doc-0002"]["obj-0001"]
     assert record.growth_decision is None
     # off reads the base snapshot only: the in-load grown alias is not a master alias
@@ -240,26 +277,41 @@ def test_fake_frozen_reload_no_growth() -> None:
     # a binder without a growth path refuses growth, never binds silently without it
     plain = InMemoryIngest(DEST, chunker=FixtureChunker(), binder=FixtureBinder())
     with pytest.raises(IngestRefused) as info:
-        plain.ingest_extract(_request(fixture_growth_document("doc-0003", (org,))))
+        plain.ingest_extract(_request(fixture_growth_document("doc-0003", (ORG,))))
     assert info.value.reason is IngestRefusalReason.BINDER_UNAVAILABLE
 
 
+def test_fake_refused_block_refuses_the_document() -> None:
+    store = _case({NEW: "admitted"}).store(DEST)
+    store.ingest_extract(_request(fixture_growth_document("doc-0001", (NEW,))))
+    source = store.growth_sources[FIXTURE_BIND_MASTER_VERSION]
+    before = source.state()
+    source.answers = {}  # the next search misses the grown master, so the fake re-creates it
+    with pytest.raises(IngestRefused) as info:
+        store.ingest_extract(_request(fixture_growth_document("doc-0002", (NEW,))))
+    assert info.value.reason is IngestRefusalReason.CONTRACT_VIOLATION
+    assert "growth_refused" in str(info.value)
+    assert source.state() == before and "doc-0002" not in store.bindings_of_record
+
+
 def _all_decisions_digest() -> str:
-    docs = (("doc-0001", ("Example Organisation",)),
-            ("doc-0002", ("Example Organisation", "Northwind Example Trust")),
-            ("doc-0003", ("Example Holdings",)))
+    docs = (("doc-0001", (ORG,)), ("doc-0002", (ORG, NEW)),
+            ("doc-0003", ("Example Holdings", HELD)))
     case = GrowthCase("demo", documents=docs,
-                      script={"Example Organisation": "fuzzy_alias",
-                              "Northwind Example Trust": "admitted",
-                              "Example Holdings": "ambiguous"}, expect={})
-    store = _store(case.binder(), case)
+                      script={ORG: "fuzzy_alias", NEW: "admitted",
+                              "Example Holdings": "ambiguous", HELD: "held"},
+                      answers={ORG: (FIXTURE_MASTER_ID, FIXTURE_MASTER_ID_B), NEW: (NEW_ID,),
+                               "Example Holdings": (FIXTURE_MASTER_ID, FIXTURE_MASTER_ID_B)},
+                      expect={})
+    store = case.store(DEST)
     results = case.run(store, DEST)
     decisions = [record.growth_decision.model_dump(mode="json")
                  for doc_id in sorted(store.bindings_of_record)
                  for _, record in sorted(store.bindings_of_record[doc_id].items())
                  if record.growth_decision is not None]
     return sha256_hex({"decisions": decisions,
-                       "results": [r.model_dump(mode="json") for r in results]})
+                       "results": [r.model_dump(mode="json") for r in results],
+                       "log": store.growth_sources[FIXTURE_BIND_MASTER_VERSION].log})
 
 
 def test_fake_same_inputs_same_bytes() -> None:

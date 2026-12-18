@@ -54,6 +54,9 @@ fields were removed in 0.42.0 with no rename table and no shim. See the
 [README quickstart](../../README.md#quickstart) for a plugin that is refused by
 name.
 
+Master growth has its own protocol, outside the four hubs: a store of master data implements
+[`CandidateLookup` / `CandidateStore`](candidate-source.md).
+
 ## Plugin context
 
 Every hub method receives a [`PluginContext`](../../src/kgspin_interface/plugin.py)

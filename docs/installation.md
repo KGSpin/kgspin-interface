@@ -46,7 +46,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 uv run pytest
 ```
 
-On a clone with no other KGSpin checkout beside it, the suite gives `2282 passed, 17 skipped` (0.59.1).
+On a clone with no other KGSpin checkout beside it, the suite gives `2404 passed, 17 skipped` (0.60.0).
 
 Some tests compare this contract against `kgspin-core` or `kgspin-blueprint` checked out **next to** this
 one (`../kgspin-core`, `../kgspin-blueprint`). Without those checkouts they skip; they are counted in the
@@ -55,5 +55,5 @@ skips above.
 ## Using it from another repo
 
 Other repos depend on this one; this repo imports none of them. Declare it as a dependency in your
-`pyproject.toml` (`kgspin-interface>=0.59.1`), or install a local clone with `pip install -e <path>` while
+`pyproject.toml` (`kgspin-interface>=0.60.0`), or install a local clone with `pip install -e <path>` while
 changing the contract alongside your repo.

@@ -41,19 +41,25 @@ from kgspin_interface.master_diff import (
     MasterDiffImpact,
 )
 from kgspin_interface.master_growth import (
-    CRITERIA_ID_EXCLUDED_FIELDS,
     DECISION_ID_EXCLUDED_FIELDS,
+    AdmissionSettings,
+    AdmissionTest,
     CandidateScore,
-    GrowthAdmissionRule,
     GrowthCandidate,
     GrowthCandidateSet,
     GrowthDecision,
+    GrowthInput,
     GrowthLogEntryRef,
-    GrowthMatchRule,
-    GrowthShortNameRule,
-    MasterGrowthCriteria,
+    GrowthOutput,
+    GrowthWrite,
+    HeldEvidence,
+    HeldRow,
+    MakerCount,
+    MakerObservation,
+    MasterGrowthSettings,
     MasterStateRef,
-    TypeGrowthDeclaration,
+    MatchSettings,
+    ScoreScale,
 )
 from kgspin_interface.master_promotion import (
     RECEIPT_ID_EXCLUDED_FIELDS,
@@ -81,7 +87,6 @@ _ID_EXCLUDED: dict[type[BaseModel], tuple[str, ...]] = {
     PromotionReceipt: RECEIPT_ID_EXCLUDED_FIELDS,
     MasterDiff: DIFF_ID_EXCLUDED_FIELDS,
     MasterAliasChange: CHANGE_ID_EXCLUDED_FIELDS,
-    MasterGrowthCriteria: CRITERIA_ID_EXCLUDED_FIELDS,
     GrowthDecision: DECISION_ID_EXCLUDED_FIELDS,
 }
 
@@ -100,18 +105,26 @@ MASTER_LAYER_MODELS: tuple[type[BaseModel], ...] = (
     MasterAliasChange,
     MasterDiffImpact,
     AffectedDocument,
-    # 0.58.0: master growth at ingest
-    TypeGrowthDeclaration,
-    MasterGrowthCriteria,
-    GrowthMatchRule,
-    GrowthShortNameRule,
-    GrowthAdmissionRule,
+    # 0.58.0: master growth at ingest; 0.60.0: format 2 (settings, held evidence, the
+    # input and output blocks of one binder call)
+    MasterGrowthSettings,
+    MatchSettings,
+    AdmissionSettings,
     MasterStateRef,
     GrowthLogEntryRef,
+    MakerCount,
+    HeldEvidence,
     GrowthCandidate,
+    ScoreScale,
     GrowthCandidateSet,
+    GrowthInput,
     CandidateScore,
+    AdmissionTest,
     GrowthDecision,
+    GrowthWrite,
+    HeldRow,
+    MakerObservation,
+    GrowthOutput,
 )
 
 #: The carriers: only their master fields are listed. 0.54.0: the five
@@ -320,11 +333,16 @@ CANONICAL_FORM: dict[str, Any] = {
         "each source's 'program'); MasterSnapshot sources are sorted by name."
     ),
     "growth_rule": (
-        "0.58.0: growth shapes hold no float: every score and threshold is an integer in parts "
-        "per million (0..1000000). Tuples are stored in a declared order (aliases sorted; "
-        "GrowthCandidateSet.candidates by (search_rank, master_id); GrowthDecision.candidates "
-        "by (-score_ppm, master_id)), and names are NFC as written. A GrowthCandidateSet has no "
-        "id field; its vector's sha256 is of its canonical wire form without null keys."
+        "0.60.0: growth shapes hold no float: every score and threshold is an integer in parts "
+        "per million (0..1000000); a decimal setting becomes ppm on load. Tuples are stored in "
+        "a declared order (aliases, makers and genres sorted; GrowthCandidateSet.candidates by "
+        "(-search_score_ppm, -search_hits, master_id), an unsupplied value last; "
+        "GrowthDecision.candidates by (-used_ppm, master_id); output lists by seq), and names "
+        "are NFC as written. A GrowthCandidateSet has no id field; its vector's sha256 is of "
+        "its canonical wire form without null keys. The settings vector's sha256 is "
+        "master_growth_settings_hash. A decision's id leaves out each candidate's "
+        "source_metrics (outside readings may drift). A ScoreScale bound is dumped as decimal "
+        "text, and a source score travels raw as decimal text beside its ppm."
     ),
 }
 
@@ -363,24 +381,29 @@ def known_answer_vectors() -> dict[str, Any]:
     receipt = fixture_promotion_receipt(
         parent_snapshot=None, escalations=("example-escalation",))
     diff = fixture_master_diff()
+    from kgspin_interface.master_growth import _decision_id_payload as decision_payload
     from kgspin_interface.master_growth import _id_payload as growth_payload
+    from kgspin_interface.master_growth import master_growth_settings_hash
     from kgspin_interface.testing import (
         fixture_growth_candidate_set,
-        fixture_growth_criteria,
         fixture_growth_decision,
+        fixture_growth_output,
+        fixture_growth_settings,
     )
 
-    criteria = fixture_growth_criteria()
+    settings = fixture_growth_settings()
     candidate_set = fixture_growth_candidate_set()
     candidate_payload = growth_payload(candidate_set, ())
+    output = fixture_growth_output()
+    output_payload = growth_payload(output, ())
     decision_alias = fixture_growth_decision("fuzzy_alias")
     decision_created = fixture_growth_decision("admitted")
     growth_vectors = {
-        "criteria": {
-            "model": "MasterGrowthCriteria",
-            "wire": criteria.model_dump(mode="json"),
-            "id_payload": growth_payload(criteria, CRITERIA_ID_EXCLUDED_FIELDS),
-            "criteria_hash": criteria.criteria_hash,
+        "settings": {
+            "model": "MasterGrowthSettings",
+            "wire": settings.model_dump(mode="json"),
+            "id_payload": growth_payload(settings, ()),
+            "sha256": master_growth_settings_hash(settings),
         },
         "candidate_set": {
             "model": "GrowthCandidateSet",
@@ -388,10 +411,16 @@ def known_answer_vectors() -> dict[str, Any]:
             "id_payload": candidate_payload,
             "sha256": sha256_hex(candidate_payload),
         },
+        "output": {
+            "model": "GrowthOutput",
+            "wire": output.model_dump(mode="json"),
+            "id_payload": output_payload,
+            "sha256": sha256_hex(output_payload),
+        },
         **{name: {
             "model": "GrowthDecision",
             "wire": decision.model_dump(mode="json"),
-            "id_payload": growth_payload(decision, DECISION_ID_EXCLUDED_FIELDS),
+            "id_payload": decision_payload(decision),
             "decision_id": decision.decision_id,
         } for name, decision in (("decision_alias", decision_alias),
                                  ("decision_created", decision_created))},
@@ -400,7 +429,7 @@ def known_answer_vectors() -> dict[str, Any]:
     from kgspin_interface.testing import FIXTURE_GROWN_AUTHORITY, FIXTURE_GROWTH_FAMILY
 
     grown_inputs = {"authority": FIXTURE_GROWN_AUTHORITY, "type_family": FIXTURE_GROWTH_FAMILY,
-                    "name": "  Northwind  Example TRUST "}
+                    "name": "  Quillmere  Example TRUST "}
     growth_vectors["grown_master_id"] = {
         "rule": "authority + ':' + sha256(canonical JSON of id_payload); id_payload.name is the "
                 "name NFC-normalised, whitespace-collapsed and casefolded; no base snapshot",

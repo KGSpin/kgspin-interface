@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kgspin-interface"
-version = "0.59.1"
+version = "0.60.0"
 description = "Contract layer of the KGSpin engine — bundle types, plugin protocols, resource-registry contracts. Zero deps beyond pydantic."
 readme = "README.md"
 requires-python = ">=3.11"
