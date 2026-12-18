@@ -6,7 +6,7 @@ field-level reference. The pinned public surface is `__all__` in
 [`src/kgspin_interface/__init__.py`](../src/kgspin_interface/__init__.py).
 
 <!-- BEGIN GENERATED: models-header (scripts/gen_models_doc.py) -->
-Generated from `__all__` at **0.60.0** — 436 names in `__all__`, from 40 modules. Full index: [Export index](#export-index).
+Generated from `__all__` at **0.60.0** — 471 names in `__all__`, from 41 modules. Full index: [Export index](#export-index).
 <!-- END GENERATED: models-header -->
 
 Version axes at HEAD ([`version.py`](../src/kgspin_interface/version.py)):
@@ -274,6 +274,7 @@ Regenerate with `uv run python scripts/gen_models_doc.py`; never edit by hand.
 | [`plugin`](../src/kgspin_interface/plugin.py) | `assert_plugin_contract`, `BasePlugin`, `DocumentMetadata`, `FlowIdentity`, `PluginContext` |
 | [`provenance`](../src/kgspin_interface/provenance.py) | `ExtractionProvenance`, `MASTER_VERSION_CURRENT_POINTER`, `master_version_problem`, `PROVENANCE_DIST_PREFIX`, `PROVENANCE_UNRESOLVABLE_PREFIX`, `ProvenanceTriple` |
 | [`registry_client`](../src/kgspin_interface/registry_client.py) | `GraphBackendRegistrar`, `ReadOnlyResourceRegistry`, `ReadWriteResourceRegistry`, `ResourceRegistryClient` |
+| [`relationship_fields`](../src/kgspin_interface/relationship_fields.py) | `AmountValue`, `assertion_fields`, `assertion_fields_container`, `AssertionFields`, `build_fact_rollup`, `check_assertion_fields`, `check_declared_fields`, `check_fact_fields`, `check_mentions_text`, `check_rollup_container`, `EdgeVerb`, `FactFieldsRollup`, `FIELD_NAMES`, `FIELD_STATUSES`, `FIELD_VALUE_SHAPES`, `FieldName`, `FieldStatus`, `LabelledMention`, `load_mentions_record`, `MAX_AMOUNT_DIGITS`, `MAX_AUXILIARIES`, `MAX_EDGE_IDS`, `MAX_EDGE_VERBS`, `MAX_ID_LENGTH`, `MAX_LABELS`, `MAX_MENTIONS`, `MENTIONS_SCHEMA_REF`, `MentionsRecord`, `REL_FIELDS_SCHEMA_REF`, `RelationshipFieldEntry`, `RollupRow`, `Tense`, `TENSES`, `TextPiece`, `WhenValue` |
 | [`resources`](../src/kgspin_interface/resources.py) | `BundleCompiledMetadata`, `BundleSourceYamlMetadata`, `CorpusDocumentMetadata`, `CustomPointer`, `derive_default_fetcher_pointer`, `FetcherMetadata`, `FilePointer`, `GraphBackendMetadata`, `HttpsPointer`, `InstallationConfigMetadata`, `InvocationSpec`, `PipelineConfigMetadata`, `PluginMetadata`, `Pointer`, `PromptTemplateMetadata`, `Provenance`, `Resource`, `ResourceKind`, `ResourceMetadataValidationError`, `ResourceStatus`, `S3Pointer`, `typed_metadata` |
 | [`schema`](../src/kgspin_interface/schema.py) | `archived_schema_versions`, `assert_schema_compatible`, `assert_schema_version_archived`, `validate_pipeline_bundle` |
 | [`schema_dictionary`](../src/kgspin_interface/schema_dictionary.py) | `declared_paths`, `domain_schema_version`, `is_declared_path`, `path_value_type` |

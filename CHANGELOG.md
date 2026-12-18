@@ -44,6 +44,40 @@ format 1, so it is removed, not translated: a format-1 decision or candidate set
   type family.
 - The master contract digest and vectors change with these shapes.
 
+### Experimental: relationship fields and the mentions record
+
+Experimental shapes: they may change or be removed without notice. Both schema names end in
+`.v0-experimental`. The version stays 0.60.0 (unreleased); the additions are optional, so a
+record without them reads and dumps as before.
+
+- `FactAssertion.typed_metadata`: an optional slot for the fields one stating sentence carries
+  (`AssertionFields`, schema name `kgspin.rel_fields.v0-experimental`). It is hidden on
+  output by the same metadata flag as the fact's own `typed_metadata`.
+- `RelationshipFieldEntry`: `{field, value, raw, span, status, by, experimental}`. Five fields
+  with their value shapes: `when` (`WhenValue`: `on`, or a `start` / `end` range; `YYYY`,
+  `YYYY-MM` or `YYYY-MM-DD`), `tense` (`past`, `present`, `future`), `version` and `title`
+  (text as written, found in `raw`), `amount` (`AmountValue`: decimal text, a three-letter
+  currency code, `approximate`). `parsed` carries a value; `unparsed` keeps only the raw text.
+  `by` names the producer. `experimental` is a plain flag the producer copies from the bundle.
+- An entry's `raw` must be the text at its `span`, inside its assertion's own located sentence.
+  An assertion with no located sentence carries no fields.
+- `FactFieldsRollup` on `RelationshipDetail.typed_metadata`: one `RollupRow` per distinct
+  `(field, value, by)` with the assertion numbers that state it. It must equal
+  `build_fact_rollup` of the assertions, so two producers that disagree show as two rows and
+  nothing picks a winner.
+- `check_declared_fields` refuses a field the bundle does not declare for the predicate.
+- `MentionsRecord` (schema name `kgspin.mentions.v0-experimental`): the labelled spans a
+  detector found (`LabelledMention`) and the verb of each sentence that carries an edge
+  (`EdgeVerb`), its own record outside every graph and extract shape. `check_mentions_text`
+  checks it against the prepared text.
+- Container payloads are held in one canonical form, and every tuple in a declared order; any
+  other form is refused.
+- New generated file `src/kgspin_interface/schemas/relationship-fields-v0.json` (JSON Schemas
+  and known-answer vectors), written by `scripts/gen_relationship_fields.py`
+  (`kgspin-interface-generate relationship-fields`, `--check` supported). New fixtures
+  `fixture_fields_relationship` and `fixture_mentions_record`.
+- The master contract digest does not change.
+
 ## 0.59.1
 
 Packaging only; no change to the contract (types, Protocols, version constants or hashing are those of 0.59.0).

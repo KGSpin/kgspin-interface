@@ -88,6 +88,11 @@ retirement history. Source of truth:
 > formats carry their own names (`kgspin-growth-settings/1` and the like). They are format
 > gates on single shapes, not new constant axes in `version.py`.
 
+> **Experimental schema names are not axes.** `kgspin.rel_fields.v0-experimental` and
+> `kgspin.mentions.v0-experimental` (0.60.0) name the payload shapes of the experimental
+> relationship fields and mentions record. A breaking change to either is a new name, not a
+> new constant in `version.py`.
+
 > **A threshold on an existing axis is not an axis.** `ORIGINS_REQUIRED_FROM_SCHEMA` (`6.3.47`,
 > 0.59.0) in `compiled_lists.py` names the `bundle_schema_version` from which a
 > compiled list field carries its per-entry origins; it is a point on that axis, not a new

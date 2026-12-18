@@ -78,7 +78,7 @@ implementations, registry persistence) live in the consuming repos.
 ### Public surface
 
 <!-- BEGIN GENERATED: readme-surface (scripts/gen_models_doc.py) -->
-Public surface at **0.60.0** — 436 names in `__all__`, from 40 modules. Per-symbol index: [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md#export-index).
+Public surface at **0.60.0** — 471 names in `__all__`, from 41 modules. Per-symbol index: [docs/models.md](https://github.com/kgspin/kgspin-interface/blob/main/docs/models.md#export-index).
 
 | Module | Names |
 |---|---:|
@@ -115,6 +115,7 @@ Public surface at **0.60.0** — 436 names in `__all__`, from 40 modules. Per-sy
 | [`plugin`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/plugin.py) | 5 |
 | [`provenance`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/provenance.py) | 6 |
 | [`registry_client`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/registry_client.py) | 4 |
+| [`relationship_fields`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/relationship_fields.py) | 35 |
 | [`resources`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/resources.py) | 22 |
 | [`schema`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/schema.py) | 4 |
 | [`schema_dictionary`](https://github.com/kgspin/kgspin-interface/blob/main/src/kgspin_interface/schema_dictionary.py) | 4 |

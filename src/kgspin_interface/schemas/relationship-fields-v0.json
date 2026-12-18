@@ -1,0 +1,861 @@
+{
+  "experimental": true,
+  "json_schemas": {
+    "AssertionFields": {
+      "$defs": {
+        "AmountValue": {
+          "additionalProperties": false,
+          "description": "An ``amount`` value: ``value`` is a non-negative amount as decimal text with no\nexponent, no leading zeros and no trailing fractional zeros (``\"47600000\"``, ``\"0.5\"``;\nan int is read as its digits, a float is refused), ``currency`` a three-letter upper-case\ncode, ``approximate`` true when the sentence hedges (\"about\", \"roughly\").",
+          "properties": {
+            "approximate": {
+              "default": false,
+              "title": "Approximate",
+              "type": "boolean"
+            },
+            "currency": {
+              "title": "Currency",
+              "type": "string"
+            },
+            "value": {
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "value",
+            "currency"
+          ],
+          "title": "AmountValue",
+          "type": "object"
+        },
+        "RelationshipFieldEntry": {
+          "additionalProperties": false,
+          "description": "One relationship field read from one sentence. See the module docstring.\n\nRefused: an unknown ``field``; a ``value`` of the wrong shape; ``parsed`` without a\n``value`` or ``unparsed`` with one; a ``span`` whose length is not ``len(raw)``; a\n``version`` or ``title`` value that does not occur in ``raw``. That ``raw`` lies in the\nstating sentence is checked where the sentence is known, by :func:`check_assertion_fields`.",
+          "properties": {
+            "by": {
+              "description": "The producer that read the value (a model or rule set id with its version).",
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "By",
+              "type": "string"
+            },
+            "experimental": {
+              "description": "True while the bundle marks this field experimental, however it marks it.",
+              "title": "Experimental",
+              "type": "boolean"
+            },
+            "field": {
+              "enum": [
+                "when",
+                "tense",
+                "version",
+                "amount",
+                "title"
+              ],
+              "title": "Field",
+              "type": "string"
+            },
+            "raw": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Raw",
+              "type": "string"
+            },
+            "span": {
+              "$ref": "#/$defs/SourceSpan"
+            },
+            "status": {
+              "enum": [
+                "parsed",
+                "unparsed"
+              ],
+              "title": "Status",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WhenValue"
+                },
+                {
+                  "$ref": "#/$defs/AmountValue"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Value"
+            }
+          },
+          "required": [
+            "field",
+            "raw",
+            "span",
+            "status",
+            "by",
+            "experimental"
+          ],
+          "title": "RelationshipFieldEntry",
+          "type": "object"
+        },
+        "SourceSpan": {
+          "additionalProperties": false,
+          "description": "A character span ``[char_start, char_end)`` back into source text.\n\nHalf-open interval, zero-based ``char_start``. This is the\ngraph-read projection of a world-graph element's ``SpanRef``\n— it carries only the offsets the evidence popover needs,\nnot the engine's full span record. Distinct from\n``kgspin_interface.models.SpanRef`` (the extraction-time\noffset+length+text shape): this one is the *by-id evidence* view and\nis named for the port's contract field\n(``source_span: {char_start, char_end}``).",
+          "properties": {
+            "char_end": {
+              "minimum": 0,
+              "title": "Char End",
+              "type": "integer"
+            },
+            "char_start": {
+              "minimum": 0,
+              "title": "Char Start",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "char_start",
+            "char_end"
+          ],
+          "title": "SourceSpan",
+          "type": "object"
+        },
+        "WhenValue": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The payload of one assertion's fields container: its entries in :meth:`sort_key\n<RelationshipFieldEntry.sort_key>` order, none repeated. Two entries of one field are\nallowed (two dates for one edge in one sentence; two producers on one sentence).",
+      "properties": {
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/RelationshipFieldEntry"
+          },
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "title": "AssertionFields",
+      "type": "object"
+    },
+    "FactFieldsRollup": {
+      "$defs": {
+        "AmountValue": {
+          "additionalProperties": false,
+          "description": "An ``amount`` value: ``value`` is a non-negative amount as decimal text with no\nexponent, no leading zeros and no trailing fractional zeros (``\"47600000\"``, ``\"0.5\"``;\nan int is read as its digits, a float is refused), ``currency`` a three-letter upper-case\ncode, ``approximate`` true when the sentence hedges (\"about\", \"roughly\").",
+          "properties": {
+            "approximate": {
+              "default": false,
+              "title": "Approximate",
+              "type": "boolean"
+            },
+            "currency": {
+              "title": "Currency",
+              "type": "string"
+            },
+            "value": {
+              "title": "Value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "value",
+            "currency"
+          ],
+          "title": "AmountValue",
+          "type": "object"
+        },
+        "RollupRow": {
+          "additionalProperties": false,
+          "description": "One distinct ``(field, value, by)`` across a fact's assertions, with the zero-based\nassertion numbers that state it (ascending). Unparsed entries are not rolled up; they\nstay on their sentence.",
+          "properties": {
+            "assertions": {
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 1,
+              "title": "Assertions",
+              "type": "array"
+            },
+            "by": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "By",
+              "type": "string"
+            },
+            "experimental": {
+              "title": "Experimental",
+              "type": "boolean"
+            },
+            "field": {
+              "enum": [
+                "when",
+                "tense",
+                "version",
+                "amount",
+                "title"
+              ],
+              "title": "Field",
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WhenValue"
+                },
+                {
+                  "$ref": "#/$defs/AmountValue"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Value"
+            }
+          },
+          "required": [
+            "field",
+            "value",
+            "by",
+            "assertions",
+            "experimental"
+          ],
+          "title": "RollupRow",
+          "type": "object"
+        },
+        "WhenValue": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The payload of a fact's roll-up container: rows in ``(field order, canonical value,\nby)`` order, none repeated.",
+      "properties": {
+        "rollup": {
+          "items": {
+            "$ref": "#/$defs/RollupRow"
+          },
+          "minItems": 1,
+          "title": "Rollup",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rollup"
+      ],
+      "title": "FactFieldsRollup",
+      "type": "object"
+    },
+    "MentionsRecord": {
+      "$defs": {
+        "EdgeVerb": {
+          "additionalProperties": false,
+          "description": "The verb of a sentence that carries edges: the verb, its auxiliaries (in text order),\nthe detector's morphology for the verb (feature name -> value in name order, e.g. a tense\nor a mood feature; open strings) and the ids of the edges the sentence carries.",
+          "properties": {
+            "auxiliaries": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/TextPiece"
+              },
+              "maxItems": 16,
+              "title": "Auxiliaries",
+              "type": "array"
+            },
+            "edge_ids": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 256,
+              "minItems": 1,
+              "title": "Edge Ids",
+              "type": "array"
+            },
+            "morphology": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "maxProperties": 16,
+              "title": "Morphology",
+              "type": "object"
+            },
+            "sentence": {
+              "minimum": 0,
+              "title": "Sentence",
+              "type": "integer"
+            },
+            "verb": {
+              "$ref": "#/$defs/TextPiece"
+            }
+          },
+          "required": [
+            "sentence",
+            "verb",
+            "edge_ids"
+          ],
+          "title": "EdgeVerb",
+          "type": "object"
+        },
+        "LabelledMention": {
+          "additionalProperties": false,
+          "description": "One labelled span a detector found, used by an edge or not. ``label`` is the\ndetector's own label (open string); ``sentence`` the zero-based sentence number when the\nproducer knows it; ``linked`` the entity id when the span is an admitted entity. A mention\nis never an entity: a dated or priced span stays a span.",
+          "properties": {
+            "label": {
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Label",
+              "type": "string"
+            },
+            "linked": {
+              "anyOf": [
+                {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Linked"
+            },
+            "sentence": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Sentence"
+            },
+            "span": {
+              "$ref": "#/$defs/SourceSpan"
+            },
+            "text": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "span",
+            "label"
+          ],
+          "title": "LabelledMention",
+          "type": "object"
+        },
+        "SourceSpan": {
+          "additionalProperties": false,
+          "description": "A character span ``[char_start, char_end)`` back into source text.\n\nHalf-open interval, zero-based ``char_start``. This is the\ngraph-read projection of a world-graph element's ``SpanRef``\n— it carries only the offsets the evidence popover needs,\nnot the engine's full span record. Distinct from\n``kgspin_interface.models.SpanRef`` (the extraction-time\noffset+length+text shape): this one is the *by-id evidence* view and\nis named for the port's contract field\n(``source_span: {char_start, char_end}``).",
+          "properties": {
+            "char_end": {
+              "minimum": 0,
+              "title": "Char End",
+              "type": "integer"
+            },
+            "char_start": {
+              "minimum": 0,
+              "title": "Char Start",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "char_start",
+            "char_end"
+          ],
+          "title": "SourceSpan",
+          "type": "object"
+        },
+        "TextPiece": {
+          "additionalProperties": false,
+          "description": "A piece of document text and its document-absolute span (``len(text)`` long).",
+          "properties": {
+            "span": {
+              "$ref": "#/$defs/SourceSpan"
+            },
+            "text": {
+              "maxLength": 512,
+              "minLength": 1,
+              "title": "Text",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text",
+            "span"
+          ],
+          "title": "TextPiece",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "The mentions record of one document (experimental, off by default).\n\nIts own record with its own ``schema_ref``: never part of a graph or extract shape, so it\ncannot be read as graph data. ``labels`` are the detector labels the bundle keeps (sorted);\nevery mention's label must be one of them. ``mentions`` are in ``(start, end, label)``\norder and ``edge_verbs`` in ``(sentence, verb start)`` order, none repeated.\n``doc_text_digest`` is ``sha256:<hex>`` of the prepared text the spans index;\n:func:`check_mentions_text` checks the spans against that text.",
+      "properties": {
+        "by": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "By",
+          "type": "string"
+        },
+        "doc_id": {
+          "maxLength": 256,
+          "minLength": 1,
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "doc_text_digest": {
+          "title": "Doc Text Digest",
+          "type": "string"
+        },
+        "edge_verbs": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/EdgeVerb"
+          },
+          "maxItems": 20000,
+          "title": "Edge Verbs",
+          "type": "array"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "minItems": 1,
+          "title": "Labels",
+          "type": "array"
+        },
+        "mentions": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LabelledMention"
+          },
+          "maxItems": 50000,
+          "title": "Mentions",
+          "type": "array"
+        },
+        "schema_ref": {
+          "const": "kgspin.mentions.v0-experimental",
+          "default": "kgspin.mentions.v0-experimental",
+          "title": "Schema Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "doc_text_digest",
+        "by",
+        "labels"
+      ],
+      "title": "MentionsRecord",
+      "type": "object"
+    }
+  },
+  "schema_refs": {
+    "fields": "kgspin.rel_fields.v0-experimental",
+    "mentions": "kgspin.mentions.v0-experimental"
+  },
+  "vectors": {
+    "fact": {
+      "model": "RelationshipDetail",
+      "sha256": "a413cd475dbd757b6c7008e90331a3c0cec648e3e6f984e34745e0781153a004",
+      "wire": {
+        "assertions": [
+          {
+            "provenance": {
+              "doc_text_digest": "sha256:ce433cd233ff1104e099a6b4f6643cf5b61f8e8924b6c8540bac73d7e57682f3",
+              "source_doc_id": "doc-f001",
+              "source_sentence": "Sample Holdings acquired Example Widgets on 1 September 2023 for about $47.6 million.",
+              "source_span": {
+                "char_end": 85,
+                "char_start": 0
+              },
+              "span_status": "located"
+            },
+            "typed_metadata": {
+              "payload": {
+                "fields": [
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "when",
+                    "raw": "1 September 2023",
+                    "span": {
+                      "char_end": 60,
+                      "char_start": 44
+                    },
+                    "status": "parsed",
+                    "value": {
+                      "on": "2023-09-01"
+                    }
+                  },
+                  {
+                    "by": "example-rules@1",
+                    "experimental": true,
+                    "field": "when",
+                    "raw": "September 2023",
+                    "span": {
+                      "char_end": 60,
+                      "char_start": 46
+                    },
+                    "status": "parsed",
+                    "value": {
+                      "on": "2023-09"
+                    }
+                  },
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "tense",
+                    "raw": "acquired",
+                    "span": {
+                      "char_end": 24,
+                      "char_start": 16
+                    },
+                    "status": "parsed",
+                    "value": "past"
+                  },
+                  {
+                    "by": "example-rules@1",
+                    "experimental": true,
+                    "field": "tense",
+                    "raw": "acquired",
+                    "span": {
+                      "char_end": 24,
+                      "char_start": 16
+                    },
+                    "status": "parsed",
+                    "value": "past"
+                  },
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "amount",
+                    "raw": "about $47.6 million",
+                    "span": {
+                      "char_end": 84,
+                      "char_start": 65
+                    },
+                    "status": "parsed",
+                    "value": {
+                      "approximate": true,
+                      "currency": "USD",
+                      "value": "47600000"
+                    }
+                  }
+                ]
+              },
+              "schema_ref": "kgspin.rel_fields.v0-experimental",
+              "type_name": "acquired"
+            }
+          },
+          {
+            "provenance": {
+              "doc_text_digest": "sha256:ce433cd233ff1104e099a6b4f6643cf5b61f8e8924b6c8540bac73d7e57682f3",
+              "source_doc_id": "doc-f001",
+              "source_sentence": "Sample Holdings signed in June 2023 and completed its purchase of Example Widgets in 2023.",
+              "source_span": {
+                "char_end": 176,
+                "char_start": 86
+              },
+              "span_status": "located"
+            },
+            "typed_metadata": {
+              "payload": {
+                "fields": [
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "when",
+                    "raw": "June 2023",
+                    "span": {
+                      "char_end": 121,
+                      "char_start": 112
+                    },
+                    "status": "parsed",
+                    "value": {
+                      "on": "2023-06"
+                    }
+                  },
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "when",
+                    "raw": "2023",
+                    "span": {
+                      "char_end": 175,
+                      "char_start": 171
+                    },
+                    "status": "parsed",
+                    "value": {
+                      "on": "2023"
+                    }
+                  },
+                  {
+                    "by": "example-model@1",
+                    "experimental": true,
+                    "field": "tense",
+                    "raw": "completed",
+                    "span": {
+                      "char_end": 135,
+                      "char_start": 126
+                    },
+                    "status": "parsed",
+                    "value": "past"
+                  }
+                ]
+              },
+              "schema_ref": "kgspin.rel_fields.v0-experimental",
+              "type_name": "acquired"
+            }
+          }
+        ],
+        "object_id": "obj-f002",
+        "predicate": "acquired",
+        "provenance": {
+          "doc_text_digest": "sha256:ce433cd233ff1104e099a6b4f6643cf5b61f8e8924b6c8540bac73d7e57682f3",
+          "source_doc_id": "doc-f001",
+          "source_sentence": "Sample Holdings acquired Example Widgets on 1 September 2023 for about $47.6 million.",
+          "source_span": {
+            "char_end": 85,
+            "char_start": 0
+          },
+          "span_status": "located"
+        },
+        "rel_id": "rel-f001",
+        "subject_id": "obj-f001",
+        "trusted": true,
+        "typed_metadata": {
+          "payload": {
+            "rollup": [
+              {
+                "assertions": [
+                  1
+                ],
+                "by": "example-model@1",
+                "experimental": true,
+                "field": "when",
+                "value": {
+                  "on": "2023"
+                }
+              },
+              {
+                "assertions": [
+                  1
+                ],
+                "by": "example-model@1",
+                "experimental": true,
+                "field": "when",
+                "value": {
+                  "on": "2023-06"
+                }
+              },
+              {
+                "assertions": [
+                  0
+                ],
+                "by": "example-rules@1",
+                "experimental": true,
+                "field": "when",
+                "value": {
+                  "on": "2023-09"
+                }
+              },
+              {
+                "assertions": [
+                  0
+                ],
+                "by": "example-model@1",
+                "experimental": true,
+                "field": "when",
+                "value": {
+                  "on": "2023-09-01"
+                }
+              },
+              {
+                "assertions": [
+                  0,
+                  1
+                ],
+                "by": "example-model@1",
+                "experimental": true,
+                "field": "tense",
+                "value": "past"
+              },
+              {
+                "assertions": [
+                  0
+                ],
+                "by": "example-rules@1",
+                "experimental": true,
+                "field": "tense",
+                "value": "past"
+              },
+              {
+                "assertions": [
+                  0
+                ],
+                "by": "example-model@1",
+                "experimental": true,
+                "field": "amount",
+                "value": {
+                  "approximate": true,
+                  "currency": "USD",
+                  "value": "47600000"
+                }
+              }
+            ]
+          },
+          "schema_ref": "kgspin.rel_fields.v0-experimental",
+          "type_name": "acquired"
+        }
+      }
+    },
+    "mentions": {
+      "model": "MentionsRecord",
+      "sha256": "41899e7975f2a1f8e51d9fcb92daf6990aea46c9c2af9b46ae1cfa0540e94659",
+      "wire": {
+        "by": "example-detector@1",
+        "doc_id": "doc-f001",
+        "doc_text_digest": "sha256:ce433cd233ff1104e099a6b4f6643cf5b61f8e8924b6c8540bac73d7e57682f3",
+        "edge_verbs": [
+          {
+            "auxiliaries": [],
+            "edge_ids": [
+              "rel-f001"
+            ],
+            "morphology": {
+              "Tense": "Past",
+              "VerbForm": "Fin"
+            },
+            "sentence": 0,
+            "verb": {
+              "span": {
+                "char_end": 24,
+                "char_start": 16
+              },
+              "text": "acquired"
+            }
+          },
+          {
+            "auxiliaries": [],
+            "edge_ids": [
+              "rel-f001"
+            ],
+            "morphology": {
+              "Tense": "Past",
+              "VerbForm": "Fin"
+            },
+            "sentence": 1,
+            "verb": {
+              "span": {
+                "char_end": 135,
+                "char_start": 126
+              },
+              "text": "completed"
+            }
+          }
+        ],
+        "labels": [
+          "DATE",
+          "MONEY",
+          "ORG"
+        ],
+        "mentions": [
+          {
+            "label": "ORG",
+            "linked": "obj-f001",
+            "sentence": 0,
+            "span": {
+              "char_end": 15,
+              "char_start": 0
+            },
+            "text": "Sample Holdings"
+          },
+          {
+            "label": "ORG",
+            "linked": "obj-f002",
+            "sentence": 0,
+            "span": {
+              "char_end": 40,
+              "char_start": 25
+            },
+            "text": "Example Widgets"
+          },
+          {
+            "label": "DATE",
+            "sentence": 0,
+            "span": {
+              "char_end": 60,
+              "char_start": 44
+            },
+            "text": "1 September 2023"
+          },
+          {
+            "label": "MONEY",
+            "sentence": 0,
+            "span": {
+              "char_end": 84,
+              "char_start": 65
+            },
+            "text": "about $47.6 million"
+          },
+          {
+            "label": "ORG",
+            "linked": "obj-f001",
+            "sentence": 1,
+            "span": {
+              "char_end": 101,
+              "char_start": 86
+            },
+            "text": "Sample Holdings"
+          },
+          {
+            "label": "DATE",
+            "sentence": 1,
+            "span": {
+              "char_end": 121,
+              "char_start": 112
+            },
+            "text": "June 2023"
+          },
+          {
+            "label": "ORG",
+            "linked": "obj-f002",
+            "sentence": 1,
+            "span": {
+              "char_end": 167,
+              "char_start": 152
+            },
+            "text": "Example Widgets"
+          },
+          {
+            "label": "DATE",
+            "sentence": 1,
+            "span": {
+              "char_end": 175,
+              "char_start": 171
+            },
+            "text": "2023"
+          }
+        ],
+        "schema_ref": "kgspin.mentions.v0-experimental"
+      }
+    }
+  }
+}

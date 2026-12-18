@@ -3731,3 +3731,143 @@ __all__ += [
     "assert_compiled_lists_contract",
     "compiled_list_case_model",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Relationship fields and the mentions record (0.60.0, experimental)
+# ---------------------------------------------------------------------------
+
+#: Two sentences that state one fact. Generic names; every field span indexes into it.
+FIXTURE_FIELDS_TEXT = (
+    "Sample Holdings acquired Example Widgets on 1 September 2023 for about $47.6 million. "
+    "Sample Holdings signed in June 2023 and completed its purchase of Example Widgets in 2023."
+)
+#: The two producers of the fixture's fields: a model fill and a rule set.
+FIXTURE_FIELDS_MODEL_BY = "example-model@1"
+FIXTURE_FIELDS_RULES_BY = "example-rules@1"
+#: The detector that wrote the fixture mentions record.
+FIXTURE_MENTIONS_BY = "example-detector@1"
+
+
+def _fixture_fields_sentences() -> tuple[str, str]:
+    first, second = FIXTURE_FIELDS_TEXT.split(". ")
+    return first + ".", second
+
+
+def fixture_fields_entry(field: str, raw: str, value: Any = None, *, sentence: int = 0,
+                         occurrence: int = 0, by: str = FIXTURE_FIELDS_MODEL_BY,
+                         experimental: bool = True) -> Any:
+    """One :class:`~kgspin_interface.relationship_fields.RelationshipFieldEntry` whose ``raw``
+    is the ``occurrence``-th (zero-based) find in fixture sentence ``sentence``;
+    ``value=None`` makes it ``unparsed``."""
+    from kgspin_interface.graph_store import SourceSpan
+    from kgspin_interface.relationship_fields import RelationshipFieldEntry
+
+    start = FIXTURE_FIELDS_TEXT.index(_fixture_fields_sentences()[sentence]) - 1
+    for _ in range(occurrence + 1):
+        start = FIXTURE_FIELDS_TEXT.index(raw, start + 1)
+    return RelationshipFieldEntry.model_validate({
+        "field": field, "value": value, "raw": raw,
+        "span": SourceSpan(char_start=start, char_end=start + len(raw)),
+        "status": "unparsed" if value is None else "parsed", "by": by,
+        "experimental": experimental})
+
+
+def fixture_fields_evidence(sentence: int) -> EvidenceProvenance:
+    """The located evidence of fixture sentence ``sentence`` (0 or 1)."""
+    from kgspin_interface.graph_store import SourceSpan
+
+    text = _fixture_fields_sentences()[sentence]
+    start = FIXTURE_FIELDS_TEXT.index(text)
+    return EvidenceProvenance(
+        source_span=SourceSpan(char_start=start, char_end=start + len(text)),
+        source_sentence=text, source_doc_id="doc-f001", span_status=SpanStatus.LOCATED,
+        doc_text_digest="sha256:" + hashlib.sha256(FIXTURE_FIELDS_TEXT.encode()).hexdigest())
+
+
+def fixture_fields_relationship() -> Any:
+    """One :class:`~kgspin_interface.graph_store.RelationshipDetail` over
+    :data:`FIXTURE_FIELDS_TEXT`: an ``acquired`` fact stated by two sentences, each assertion
+    carrying its fields, and the fact carrying their roll-up. Two producers read the first
+    sentence: they agree on the tense and disagree on the date (``2023-09-01`` against
+    ``2023-09``), so the roll-up holds both dates."""
+    from kgspin_interface.graph_store import FactAssertion, RelationshipDetail
+    from kgspin_interface.relationship_fields import (
+        assertion_fields_container,
+        build_fact_rollup,
+    )
+
+    entry = fixture_fields_entry
+    first = (
+        entry("when", "1 September 2023", {"on": "2023-09-01"}),
+        entry("when", "September 2023", {"on": "2023-09"}, by=FIXTURE_FIELDS_RULES_BY),
+        entry("tense", "acquired", "past"),
+        entry("tense", "acquired", "past", by=FIXTURE_FIELDS_RULES_BY),
+        entry("amount", "about $47.6 million",
+              {"value": "47600000", "currency": "USD", "approximate": True}),
+    )
+    second = (
+        entry("when", "June 2023", {"on": "2023-06"}, sentence=1),
+        entry("when", "2023", {"on": "2023"}, sentence=1, occurrence=1),
+        entry("tense", "completed", "past", sentence=1),
+    )
+    assertions = tuple(
+        FactAssertion(provenance=fixture_fields_evidence(n), confidence=None,
+                      typed_metadata=assertion_fields_container("acquired", entries))
+        for n, entries in enumerate((first, second)))
+    return RelationshipDetail(
+        rel_id="rel-f001", subject_id="obj-f001", predicate="acquired", object_id="obj-f002",
+        provenance=assertions[0].provenance, assertions=assertions,
+        typed_metadata=build_fact_rollup("acquired", assertions))
+
+
+def fixture_mentions_record() -> Any:
+    """One :class:`~kgspin_interface.relationship_fields.MentionsRecord` over
+    :data:`FIXTURE_FIELDS_TEXT`: the organisations (linked to their entities), the dates and
+    the money amount a detector labelled, and the verb of each sentence that carries the
+    fixture fact."""
+    from kgspin_interface.relationship_fields import MentionsRecord
+
+    text = FIXTURE_FIELDS_TEXT
+
+    def piece(surface: str, occurrence: int = 0) -> dict[str, Any]:
+        start = -1
+        for _ in range(occurrence + 1):
+            start = text.index(surface, start + 1)
+        return {"text": surface, "span": {"char_start": start, "char_end": start + len(surface)}}
+
+    mentions = [
+        {**piece("Sample Holdings"), "label": "ORG", "sentence": 0, "linked": "obj-f001"},
+        {**piece("Example Widgets"), "label": "ORG", "sentence": 0, "linked": "obj-f002"},
+        {**piece("1 September 2023"), "label": "DATE", "sentence": 0},
+        {**piece("about $47.6 million"), "label": "MONEY", "sentence": 0},
+        {**piece("Sample Holdings", 1), "label": "ORG", "sentence": 1, "linked": "obj-f001"},
+        {**piece("June 2023"), "label": "DATE", "sentence": 1},
+        {**piece("Example Widgets", 1), "label": "ORG", "sentence": 1, "linked": "obj-f002"},
+        {**piece("2023", 2), "label": "DATE", "sentence": 1},
+    ]
+    verbs = [
+        {"sentence": 0, "verb": piece("acquired"), "morphology": {"Tense": "Past",
+                                                                  "VerbForm": "Fin"},
+         "edge_ids": ["rel-f001"]},
+        {"sentence": 1, "verb": piece("completed"), "morphology": {"Tense": "Past",
+                                                                   "VerbForm": "Fin"},
+         "edge_ids": ["rel-f001"]},
+    ]
+    return MentionsRecord.model_validate({
+        "doc_id": "doc-f001",
+        "doc_text_digest": "sha256:" + hashlib.sha256(text.encode()).hexdigest(),
+        "by": FIXTURE_MENTIONS_BY, "labels": ["DATE", "MONEY", "ORG"],
+        "mentions": mentions, "edge_verbs": verbs})
+
+
+__all__ += [
+    "FIXTURE_FIELDS_MODEL_BY",
+    "FIXTURE_FIELDS_RULES_BY",
+    "FIXTURE_FIELDS_TEXT",
+    "FIXTURE_MENTIONS_BY",
+    "fixture_fields_entry",
+    "fixture_fields_evidence",
+    "fixture_fields_relationship",
+    "fixture_mentions_record",
+]

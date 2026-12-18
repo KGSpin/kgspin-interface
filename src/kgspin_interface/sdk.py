@@ -573,6 +573,43 @@ from kgspin_interface.plugin import (  # noqa: F401
 )
 
 # Imported by sibling repos from the submodule (not in ``kgspin_interface.__all__``).
+from kgspin_interface.relationship_fields import (  # noqa: F401
+    FIELD_NAMES,
+    FIELD_STATUSES,
+    FIELD_VALUE_SHAPES,
+    MAX_AMOUNT_DIGITS,
+    MAX_AUXILIARIES,
+    MAX_EDGE_IDS,
+    MAX_EDGE_VERBS,
+    MAX_ID_LENGTH,
+    MAX_LABELS,
+    MAX_MENTIONS,
+    MENTIONS_SCHEMA_REF,
+    REL_FIELDS_SCHEMA_REF,
+    TENSES,
+    AmountValue,
+    AssertionFields,
+    EdgeVerb,
+    FactFieldsRollup,
+    FieldName,
+    FieldStatus,
+    LabelledMention,
+    MentionsRecord,
+    RelationshipFieldEntry,
+    RollupRow,
+    Tense,
+    TextPiece,
+    WhenValue,
+    assertion_fields,
+    assertion_fields_container,
+    build_fact_rollup,
+    check_assertion_fields,
+    check_declared_fields,
+    check_fact_fields,
+    check_mentions_text,
+    check_rollup_container,
+    load_mentions_record,
+)
 from kgspin_interface.serializers.defaults import (  # noqa: F401
     GATED_FIELDS,
 )
@@ -756,6 +793,60 @@ DOCS: dict[str, str] = {
     'SourceCapability': (
         'Literal type (0.60.0): what a candidate source can do — `lookup` (level 1) or '
         '`lookup_and_store` (level 2).'
+    ),
+    # -- relationship fields (0.60.0, experimental) -------------------------
+    'REL_FIELDS_SCHEMA_REF': (
+        'The schema_ref of a relationship-fields container, per sentence and roll-up '
+        '(`kgspin.rel_fields.v0-experimental`; experimental, 0.60.0).'
+    ),
+    'MENTIONS_SCHEMA_REF': (
+        'The schema_ref of a mentions record (`kgspin.mentions.v0-experimental`); never a graph '
+        'shape (experimental, 0.60.0).'
+    ),
+    'FieldName': (
+        'Literal type (0.60.0, experimental): a relationship field (when, tense, version, '
+        'amount, title).'
+    ),
+    'FIELD_VALUE_SHAPES': (
+        'Relationship field name -> the TypeAdapter its value must pass (experimental).'
+    ),
+    'MAX_AMOUNT_DIGITS': (
+        'The longest amount value text, 40 characters (experimental, 0.60.0).'
+    ),
+    'MAX_AUXILIARIES': (
+        'The most auxiliaries one mentions-record edge-verb line may hold (16).'
+    ),
+    'MAX_EDGE_IDS': (
+        'The most edge ids one mentions-record edge-verb line may name (256).'
+    ),
+    'MAX_EDGE_VERBS': (
+        'The most edge-verb lines one mentions record may hold (20000).'
+    ),
+    'MAX_ID_LENGTH': (
+        'The longest doc_id or linked entity id in a mentions record (256).'
+    ),
+    'MAX_LABELS': (
+        'The most detector labels one mentions record may keep (64).'
+    ),
+    'MAX_MENTIONS': (
+        'The most labelled mentions one mentions record may hold (50000).'
+    ),
+    'FIELD_NAMES': (
+        'The `FieldName` wire values in declared order (when, tense, version, amount, title).'
+    ),
+    'FieldStatus': (
+        'Literal type (0.60.0, experimental): `parsed` (a normalised value) or `unparsed` (raw '
+        'text only).'
+    ),
+    'FIELD_STATUSES': (
+        'The `FieldStatus` wire values (`parsed`, `unparsed`).'
+    ),
+    'Tense': (
+        'Literal type (0.60.0, experimental): a `tense` field value (past, present, future), '
+        'relative to when the document was written.'
+    ),
+    'TENSES': (
+        'The `Tense` wire values (`past`, `present`, `future`).'
     ),
     # -- master binding -----------------------------------------------------
     "AMBIGUOUS": "Binding state: more than one master matched the entity (`master_binding`).",
@@ -1067,6 +1158,41 @@ def describe(name: str) -> str:
 
 
 __all__ = [
+    "FIELD_VALUE_SHAPES",
+    "MAX_AMOUNT_DIGITS",
+    "MAX_AUXILIARIES",
+    "MAX_EDGE_IDS",
+    "MAX_EDGE_VERBS",
+    "MAX_ID_LENGTH",
+    "MAX_LABELS",
+    "MAX_MENTIONS",
+    "check_rollup_container",
+    "FIELD_NAMES",
+    "FIELD_STATUSES",
+    "MENTIONS_SCHEMA_REF",
+    "REL_FIELDS_SCHEMA_REF",
+    "TENSES",
+    "AmountValue",
+    "AssertionFields",
+    "EdgeVerb",
+    "FactFieldsRollup",
+    "FieldName",
+    "FieldStatus",
+    "LabelledMention",
+    "MentionsRecord",
+    "RelationshipFieldEntry",
+    "RollupRow",
+    "Tense",
+    "TextPiece",
+    "WhenValue",
+    "assertion_fields",
+    "assertion_fields_container",
+    "build_fact_rollup",
+    "check_assertion_fields",
+    "check_declared_fields",
+    "check_fact_fields",
+    "check_mentions_text",
+    "load_mentions_record",
     "COMPILED_LISTS_CONTRACT_DIGEST",
     "COMPILED_LISTS_MODELS",
     "LIST_ENTRY_TYPES",

@@ -70,6 +70,7 @@ Regenerate this repo's generated and derived artifacts from their generators.
 |---|---|---|---|---|
 | `models-doc` | Rewrite the generated export-index regions of docs/models.md and README.md. | src/kgspin_interface/__init__.py (AST); --check / --list-inputs supported | docs/models.md, README.md (generated regions only) | `python scripts/gen_models_doc.py` |
 | `master-contract` | Rewrite the master-contract field sets, digest and known-answer vectors. | kgspin_interface.master_contract; --check / --list-inputs supported | the master-contract-v1 vectors file in src/kgspin_interface/schemas/ | `python scripts/gen_master_contract.py` |
+| `relationship-fields` | Rewrite the experimental relationship-fields JSON Schemas and vectors. | kgspin_interface.relationship_fields; --check / --list-inputs supported | the relationship-fields-v0 file in src/kgspin_interface/schemas/ | `python scripts/gen_relationship_fields.py` |
 | `domain-schema-keys` | Re-vendor the domain-bundle dictionary's field paths and value types. | the sibling kgspin-blueprint dictionary (--dictionary to override) | src/kgspin_interface/schemas/domain-schema-keys.json (--out to override) | `python scripts/generators/generate_domain_schema_key_index.py` |
 | `entry-points` | Rewrite docs/ENTRY-POINTS.md from these commands and the SDK docs. | kgspin_interface.cli.COMMANDS, kgspin_interface.sdk; --check supported | docs/ENTRY-POINTS.md | `python scripts/gen_entry_points_doc.py` |
 | `baseline-fixture` | Rewrite the pre-batch serialization baseline the flag-OFF tests compare to. | the maximal extraction-batch fixture payload (scripts/demo/payload.py) | tests/fixtures/baseline-pre-batch.json and its .sha256 | `python scripts/demo/serialize_maximal.py --emit-baseline` |
@@ -86,6 +87,8 @@ positional arguments:
     models-doc          Rewrite the generated export-index regions of docs/models.md and
                         README.md.
     master-contract     Rewrite the master-contract field sets, digest and known-answer vectors.
+    relationship-fields
+                        Rewrite the experimental relationship-fields JSON Schemas and vectors.
     domain-schema-keys  Re-vendor the domain-bundle dictionary's field paths and value types.
     entry-points        Rewrite docs/ENTRY-POINTS.md from these commands and the SDK docs.
     baseline-fixture    Rewrite the pre-batch serialization baseline the flag-OFF tests compare
@@ -139,7 +142,7 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 
 ## SDK — `kgspin_interface.sdk`
 
-517 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
+552 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
 
 ### `kgspin_interface`
 
@@ -679,6 +682,44 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 - `ReadOnlyResourceRegistry` — The read surface of the registry — `get` / `list` / `resolve_pointer`.
 - `ReadWriteResourceRegistry` — The full sovereign registry surface — every read and every write, including `register_graph_backend`.
 - `ResourceRegistryClient` — General registry client — the read surface plus the eight *general* `register_*` write paths.
+
+### `kgspin_interface.relationship_fields`
+
+- `AmountValue` — An ``amount`` value: ``value`` is a non-negative amount as decimal text with no exponent, no leading zeros and no trailing fractional zeros (``"47600000"``, ``"0.5"``; an int is read as its digits, a float is refused), ``currency`` a three-letter upper-case code, ``approximate`` true when the sentence hedges ("about", "roughly").
+- `assertion_fields` — The typed :class:`AssertionFields` held by an assertion's container (``None`` for no container). A container with another ``schema_ref`` is refused.
+- `assertion_fields_container` — The container an assertion carries: ``entries`` put in the declared order under :data:`REL_FIELDS_SCHEMA_REF`. ``type_name`` is the relationship's predicate.
+- `AssertionFields` — The payload of one assertion's fields container: its entries in :meth:`sort_key <RelationshipFieldEntry.sort_key>` order, none repeated. Two entries of one field are allowed (two dates for one edge in one sentence; two producers on one sentence).
+- `build_fact_rollup` — The roll-up container a fact carries, built only from its assertions (``None`` when no assertion has a parsed field). Refuses one field marked experimental on one sentence and not on another.
+- `check_assertion_fields` — Refuse an assertion whose fields are not read from its own sentence.
+- `check_declared_fields` — Refuse a fact carrying a field its bundle does not declare for its predicate. ``declared`` maps a predicate to its declared field names (the compiled bundle's declaration, read by the caller); a predicate missing from it declares none.
+- `check_fact_fields` — Refuse a fact whose fields break the contract: an assertion's container names another relationship type than the fact's predicate, or the fact's ``typed_metadata`` is not exactly :func:`build_fact_rollup` of its assertions (missing, edited, or present with nothing to roll up). A fact with no relationship fields anywhere may carry any other container. Called by :class:`~kgspin_interface.graph_store.RelationshipDetail`'s own validation.
+- `check_mentions_text` — Refuse a mentions record that does not match ``text``: another digest, or any mention, verb or auxiliary whose text is not ``text`` at its span.
+- `check_rollup_container` — Refuse a container that carries :data:`REL_FIELDS_SCHEMA_REF` but is not a canonical :class:`FactFieldsRollup`. Called by the light :class:`~kgspin_interface.graph_store.Relationship`, whose container is a projection of the fact's roll-up: a reader holding the detail can compare the two; this checks the shape.
+- `EdgeVerb` — The verb of a sentence that carries edges: the verb, its auxiliaries (in text order), the detector's morphology for the verb (feature name -> value in name order, e.g. a tense or a mood feature; open strings) and the ids of the edges the sentence carries.
+- `FactFieldsRollup` — The payload of a fact's roll-up container: rows in ``(field order, canonical value, by)`` order, none repeated.
+- `FIELD_NAMES` — The `FieldName` wire values in declared order (when, tense, version, amount, title).
+- `FIELD_STATUSES` — The `FieldStatus` wire values (`parsed`, `unparsed`).
+- `FIELD_VALUE_SHAPES` — Relationship field name -> the TypeAdapter its value must pass (experimental).
+- `FieldName` — Literal type (0.60.0, experimental): a relationship field (when, tense, version, amount, title).
+- `FieldStatus` — Literal type (0.60.0, experimental): `parsed` (a normalised value) or `unparsed` (raw text only).
+- `LabelledMention` — One labelled span a detector found, used by an edge or not. ``label`` is the detector's own label (open string); ``sentence`` the zero-based sentence number when the producer knows it; ``linked`` the entity id when the span is an admitted entity. A mention is never an entity: a dated or priced span stays a span.
+- `load_mentions_record` — Validate a mentions record (a mapping, or its JSON). Another ``schema_ref`` is refused.
+- `MAX_AMOUNT_DIGITS` — The longest amount value text, 40 characters (experimental, 0.60.0).
+- `MAX_AUXILIARIES` — The most auxiliaries one mentions-record edge-verb line may hold (16).
+- `MAX_EDGE_IDS` — The most edge ids one mentions-record edge-verb line may name (256).
+- `MAX_EDGE_VERBS` — The most edge-verb lines one mentions record may hold (20000).
+- `MAX_ID_LENGTH` — The longest doc_id or linked entity id in a mentions record (256).
+- `MAX_LABELS` — The most detector labels one mentions record may keep (64).
+- `MAX_MENTIONS` — The most labelled mentions one mentions record may hold (50000).
+- `MENTIONS_SCHEMA_REF` — The schema_ref of a mentions record (`kgspin.mentions.v0-experimental`); never a graph shape (experimental, 0.60.0).
+- `MentionsRecord` — The mentions record of one document (experimental, off by default).
+- `REL_FIELDS_SCHEMA_REF` — The schema_ref of a relationship-fields container, per sentence and roll-up (`kgspin.rel_fields.v0-experimental`; experimental, 0.60.0).
+- `RelationshipFieldEntry` — One relationship field read from one sentence. See the module docstring.
+- `RollupRow` — One distinct ``(field, value, by)`` across a fact's assertions, with the zero-based assertion numbers that state it (ascending). Unparsed entries are not rolled up; they stay on their sentence.
+- `Tense` — Literal type (0.60.0, experimental): a `tense` field value (past, present, future), relative to when the document was written.
+- `TENSES` — The `Tense` wire values (`past`, `present`, `future`).
+- `TextPiece` — A piece of document text and its document-absolute span (``len(text)`` long).
+- `WhenValue` — A ``when`` value: one date (``on``) or a range (``start``, ``end``; either end may be open, never both). Each date is ``YYYY``, ``YYYY-MM`` or ``YYYY-MM-DD`` at the precision the sentence states; nothing is filled in. A range may not end before it starts (compared at the coarser of the two precisions).
 
 ### `kgspin_interface.resources`
 

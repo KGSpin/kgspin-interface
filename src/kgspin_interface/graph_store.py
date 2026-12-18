@@ -1543,6 +1543,16 @@ class Relationship(BaseModel):
         ),
     )
 
+    @model_validator(mode="after")
+    def _rollup_projection_has_its_shape(self) -> Relationship:
+        # 0.60.0 (experimental): a container with the relationship-fields schema name is a
+        # projection of the fact's roll-up; a malformed one is refused.
+        if self.typed_metadata is not None:
+            from kgspin_interface.relationship_fields import check_rollup_container
+
+            check_rollup_container(self.typed_metadata)
+        return self
+
 
 class FactAssertion(BaseModel):
     """One assertion of a fact: one admitted extraction row behind a :class:`RelationshipDetail`.
@@ -1556,6 +1566,12 @@ class FactAssertion(BaseModel):
     fact); ``confidence`` its raw extraction confidence; ``ledger_event_id`` the decision that
     admitted it, a key of :attr:`kgspin_interface.ingest.ExtractDocument.decisions` (``None`` when
     the producer recorded none). Several assertions may share one event.
+
+    ``typed_metadata`` (0.60.0, experimental) holds the relationship fields this sentence states;
+    see :mod:`kgspin_interface.relationship_fields`. Each field's raw text must slice out of this
+    assertion's own located sentence.
+    An empty slot is omitted under ``exclude_none`` and is ``None`` in a plain dump.
+    ``model_copy(update=...)`` skips this validation; re-validate a copied assertion.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -1573,6 +1589,25 @@ class FactAssertion(BaseModel):
         min_length=1,
         description="The ledger event that admitted this assertion, or None.",
     )
+    # --- relationship fields (0.60.0, experimental) -------------------------
+    typed_metadata: JsonMetadataContainer | None = Field(
+        default=None,
+        description=(
+            "Experimental: the relationship fields this sentence states (when, tense, "
+            "version, amount, title), as a container with schema_ref "
+            "`kgspin.rel_fields.v0-experimental` and an `AssertionFields` payload. Each "
+            "entry's raw text must slice out of this assertion's own located sentence. "
+            "None = no fields. Gated by the same metadata flag as the fact's own slot."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _fields_read_from_the_sentence(self) -> FactAssertion:
+        if self.typed_metadata is not None:
+            from kgspin_interface.relationship_fields import check_assertion_fields
+
+            check_assertion_fields(self)
+        return self
 
 
 class RelationshipDetail(BaseModel):
@@ -1767,6 +1802,17 @@ class RelationshipDetail(BaseModel):
                 f"relationship {self.rel_id!r}: assertions[0] is the lead assertion; its "
                 "provenance must equal the relationship's `provenance`"
             )
+        return self
+
+    @model_validator(mode="after")
+    def _fields_roll_up_from_the_assertions(self) -> RelationshipDetail:
+        if self.assertions or self.typed_metadata is not None:
+            from kgspin_interface.relationship_fields import check_fact_fields
+
+            try:
+                check_fact_fields(self)
+            except ValueError as exc:
+                raise ValueError(f"relationship {self.rel_id!r}: {exc}") from exc
         return self
 
 

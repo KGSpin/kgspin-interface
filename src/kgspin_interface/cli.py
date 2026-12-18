@@ -130,6 +130,13 @@ COMMANDS: tuple[Command, ...] = (
                 script="scripts/gen_master_contract.py",
             ),
             Subcommand(
+                name="relationship-fields",
+                job="Rewrite the experimental relationship-fields JSON Schemas and vectors.",
+                reads="kgspin_interface.relationship_fields; --check / --list-inputs supported",
+                writes="the relationship-fields-v0 file in src/kgspin_interface/schemas/",
+                script="scripts/gen_relationship_fields.py",
+            ),
+            Subcommand(
                 name="domain-schema-keys",
                 job="Re-vendor the domain-bundle dictionary's field paths and value types.",
                 reads="the sibling kgspin-blueprint dictionary (--dictionary to override)",

@@ -75,7 +75,9 @@ def test_version_is_at_least_0_53_0_and_the_name_is_exported() -> None:
 
 
 def test_the_assertion_fields_are_exactly_these_and_all_optional() -> None:
-    assert tuple(FactAssertion.model_fields) == ("provenance", "confidence", "ledger_event_id")
+    # 0.60.0 (experimental) adds the relationship-fields slot, also optional.
+    assert tuple(FactAssertion.model_fields) == ("provenance", "confidence", "ledger_event_id",
+                                                 "typed_metadata")
     assert not any(f.is_required() for f in FactAssertion.model_fields.values())
     with pytest.raises(ValidationError):
         FactAssertion(ledger_event_id="")
