@@ -199,13 +199,13 @@ def test_error_message_includes_migration_doc_link() -> None:
     migration spec so callers have a concrete next step."""
     with pytest.raises(ProtocolMismatchError) as exc_info:
         assert_schema_compatible("1.0", expected=SCHEMA_V2)
-    assert "schema-v2-spec.md" in str(exc_info.value)
+    assert ProtocolMismatchError.MIGRATION_DOC_PATH in str(exc_info.value)
 
 
 def test_unknown_artifact_path_still_produces_actionable_message() -> None:
     with pytest.raises(ProtocolMismatchError) as exc_info:
         assert_schema_compatible("0.9", expected=SCHEMA_V2)
-    assert "schema-v2-spec.md" in str(exc_info.value)
+    assert ProtocolMismatchError.MIGRATION_DOC_PATH in str(exc_info.value)
     assert "'0.9'" in str(exc_info.value)
 
 

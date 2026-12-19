@@ -26,8 +26,8 @@ Downstream consumers (core, the registry service, applications) can catch
 `KGSpinInterfaceError` for any interface-layer failure without resorting
 to a bare `except Exception`.
 
-Migration docs referenced in `ProtocolMismatchError` messages:
-`kgspin-core/docs/architecture/schema-v2-spec.md`.
+`ProtocolMismatchError` messages point at the bundle contract's version
+rules: https://github.com/kgspin/kgspin-interface/blob/main/docs/versioning.md#bundle-contract--schema_v2.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ class ProtocolMismatchError(KGSpinInterfaceError):
     preserve the original message.
     """
 
-    MIGRATION_DOC_PATH: str = "docs/architecture/schema-v2-spec.md"
+    MIGRATION_DOC_PATH: str = "https://github.com/kgspin/kgspin-interface/blob/main/docs/versioning.md#bundle-contract--schema_v2"
 
     def __init__(
         self,
@@ -76,7 +76,8 @@ class ProtocolMismatchError(KGSpinInterfaceError):
         message = (
             f"Bundle at {path_desc} declares bundle_schema_version="
             f"{self.got!r}, but kgspin-core requires {expected!r}. "
-            f"See {self.MIGRATION_DOC_PATH} for migration steps."
+            f"Recompile the bundle with a kgspin-blueprint release that targets this kgspin-core; "
+            f"see {self.MIGRATION_DOC_PATH}."
         )
         super().__init__(message)
 

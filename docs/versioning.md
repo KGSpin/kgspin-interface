@@ -132,8 +132,8 @@ and MUST include:
 - `got` — the version the artifact declared (or `"<missing>"` when
   the header was absent).
 - `artifact_path` — the bundle directory or YAML file path.
-- A migration pointer: `docs/architecture/schema-v2-spec.md` in the
-  engine repo (see `MIGRATION_DOC_PATH` constant).
+- A pointer to this document's bundle-contract section (the
+  `MIGRATION_DOC_PATH` constant).
 
 Downstream consumers that catch and re-raise MUST preserve the
 original message.
@@ -196,5 +196,3 @@ format — the separate axis was illusory.
   compiled v6.3.x artifact carries any of the nineteen fields; they appear only
   in the legacy v0.2.x bundles. The gap closes when blueprint issues
   `v5.4.yaml` and this constant moves to `"5.4"`.
-- **`ProtocolMismatchError.MIGRATION_DOC_PATH`** names
-  `docs/architecture/schema-v2-spec.md`, a document in kgspin-core.

@@ -5,6 +5,8 @@
 - `hashing.canonical_bytes` / `sha256_hex` and `ids.canonical_json_bytes` refuse NaN and the infinities with
   `ValueError`. They used to write `NaN` / `Infinity`, which are not JSON, so no other language could reproduce the
   bytes. No hash of a payload without them changes (`docs/hashing.md`).
+- `ProtocolMismatchError` pointed at a document that is not in this repository. Its message now says what to do
+  (recompile the bundle with a matching kgspin-blueprint release) and links `docs/versioning.md`.
 
 ## 0.59.1
 
