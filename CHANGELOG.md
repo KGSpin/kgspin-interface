@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `hashing.canonical_bytes` / `sha256_hex` and `ids.canonical_json_bytes` refuse NaN and the infinities with
+  `ValueError`. They used to write `NaN` / `Infinity`, which are not JSON, so no other language could reproduce the
+  bytes. No hash of a payload without them changes (`docs/hashing.md`).
+
 ## 0.59.1
 
 Packaging only; no change to the contract (types, Protocols, version constants or hashing are those of 0.59.0).

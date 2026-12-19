@@ -48,12 +48,14 @@ def canonical_json_bytes(payload: Any) -> bytes:
     - Callers must pre-convert non-JSON-primitive values (datetime,
       Path) to strings before passing in. No default converter is
       applied; passing a non-JSON-primitive raises TypeError.
+    - NaN and infinities are refused (ValueError): they are not JSON.
     """
     return json.dumps(
         payload,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
 
 

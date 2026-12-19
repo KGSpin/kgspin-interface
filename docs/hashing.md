@@ -41,6 +41,7 @@ Rules:
 - Keys sorted (recursively).
 - No whitespace between tokens — `separators=(",", ":")`.
 - UTF-8, `ensure_ascii=False` (Unicode preserved).
+- NaN and infinities are refused (`ValueError`): they are not JSON. `ids.canonical_json_bytes` refuses them too.
 - Timestamps are ISO-8601 UTC. Pydantic's encoder produces that for `datetime`
   fields with UTC `tzinfo`; the caller must not feed non-UTC timestamps.
 - Algorithm: SHA-256.

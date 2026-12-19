@@ -8,6 +8,7 @@ pin these — never change one without updating the other):
 - JSON serialization with keys sorted alphabetically.
 - No whitespace between tokens (compact representation).
 - UTF-8 encoding.
+- NaN and infinities are refused (ValueError): they are not JSON, and no other language would write them alike.
 - Timestamps: ISO-8601 UTC (e.g. "2026-04-12T14:30:00Z").
 - Algorithm: SHA-256.
 
@@ -41,6 +42,7 @@ def canonical_bytes(value: Any) -> bytes:
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
+        allow_nan=False,
     ).encode("utf-8")
 
 
