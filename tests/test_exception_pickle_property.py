@@ -112,6 +112,8 @@ _SAMPLE_CONSTRUCTION: dict[str, tuple[tuple, dict]] = {
     "IngestRefused": (("chunk_map_absent", "no map"), {"doc_id": "doc-1"}),
     # 0.60.0: the growth step's named refusal keeps its reason and detail.
     "GrowthRefused": (("candidate_overflow", "129 candidates"), {}),
+    # 0.60.0: a document plugin's refusal keeps its context.
+    "PreprocessingError": (("cannot strip markup",), {"context": {"stage": "parse"}}),
     # 0.52.0: bindings_for_masters' refusal keeps the bind link ids.
     "BindingUnresolvable": ((("link-1", "link-2"),), {}),
     "GoldSchemaError": (

@@ -6,7 +6,7 @@ field-level reference. The pinned public surface is `__all__` in
 [`src/kgspin_interface/__init__.py`](../src/kgspin_interface/__init__.py).
 
 <!-- BEGIN GENERATED: models-header (scripts/gen_models_doc.py) -->
-Generated from `__all__` at **0.60.0** — 471 names in `__all__`, from 41 modules. Full index: [Export index](#export-index).
+Generated from `__all__` at **0.60.0** — 472 names in `__all__`, from 41 modules. Full index: [Export index](#export-index).
 <!-- END GENERATED: models-header -->
 
 Version axes at HEAD ([`version.py`](../src/kgspin_interface/version.py)):
@@ -104,6 +104,7 @@ The index `src/kgspin_interface/schemas/domain-schema-keys.json` is GENERATED
 | `FlowIdentity` | The five-field identity of the artifact a run is against. |
 | `DocumentMetadata` | `mime_type`, `source_url`, `fetch_timestamp`, `etag`, `extras`. |
 | `assert_plugin_contract` | Load-time gate: schema version + declared reads. |
+| `PreprocessingError` | Raised by a document plugin that cannot transform a document without corrupting it; the engine stops that document. Optional `context` dict. |
 
 Per-hub guide: [protocols/README.md](protocols/README.md).
 
@@ -271,7 +272,7 @@ Regenerate with `uv run python scripts/gen_models_doc.py`; never edit by hand.
 | [`master_snapshot`](../src/kgspin_interface/master_snapshot.py) | `master_set_export_hash`, `MASTER_SNAPSHOT_FORMAT_VERSION`, `master_snapshot_id`, `MasterSetRef`, `MasterSnapshot`, `MasterSourceProgram`, `MasterSourceRef` |
 | [`models`](../src/kgspin_interface/models.py) | `CoreferenceResolutionOutput`, `DomainModelDescriptor`, `EntityRecognitionOutput`, `ModelTask`, `RelationExtractionOutput`, `ResolvedModelRef`, `SpanRef`, `SpanSegmentationOutput`, `TypeClassificationOutput` |
 | [`pipelines`](../src/kgspin_interface/pipelines.py) | `AgenticAnalystExtractorConfig`, `AgenticFlashExtractorConfig`, `DiscoveryBalancedExtractorConfig`, `DiscoveryDeepExtractorConfig`, `DiscoveryRapidExtractorConfig`, `ExtractorConfigBase`, `FanOutBalancedExtractorConfig`, `FanOutDeepExtractorConfig`, `FanOutRapidExtractorConfig`, `load_pipeline_config`, `PipelineConfig`, `PipelineConfigError`, `PipelineFeatures`, `PreprocessorSpec` |
-| [`plugin`](../src/kgspin_interface/plugin.py) | `assert_plugin_contract`, `BasePlugin`, `DocumentMetadata`, `FlowIdentity`, `PluginContext` |
+| [`plugin`](../src/kgspin_interface/plugin.py) | `assert_plugin_contract`, `BasePlugin`, `DocumentMetadata`, `FlowIdentity`, `PluginContext`, `PreprocessingError` |
 | [`provenance`](../src/kgspin_interface/provenance.py) | `ExtractionProvenance`, `MASTER_VERSION_CURRENT_POINTER`, `master_version_problem`, `PROVENANCE_DIST_PREFIX`, `PROVENANCE_UNRESOLVABLE_PREFIX`, `ProvenanceTriple` |
 | [`registry_client`](../src/kgspin_interface/registry_client.py) | `GraphBackendRegistrar`, `ReadOnlyResourceRegistry`, `ReadWriteResourceRegistry`, `ResourceRegistryClient` |
 | [`relationship_fields`](../src/kgspin_interface/relationship_fields.py) | `AmountValue`, `assertion_fields`, `assertion_fields_container`, `AssertionFields`, `build_fact_rollup`, `check_assertion_fields`, `check_declared_fields`, `check_fact_fields`, `check_mentions_text`, `check_rollup_container`, `EdgeVerb`, `FactFieldsRollup`, `FIELD_NAMES`, `FIELD_STATUSES`, `FIELD_VALUE_SHAPES`, `FieldName`, `FieldStatus`, `LabelledMention`, `load_mentions_record`, `MAX_AMOUNT_DIGITS`, `MAX_AUXILIARIES`, `MAX_EDGE_IDS`, `MAX_EDGE_VERBS`, `MAX_ID_LENGTH`, `MAX_LABELS`, `MAX_MENTIONS`, `MENTIONS_SCHEMA_REF`, `MentionsRecord`, `REL_FIELDS_SCHEMA_REF`, `RelationshipFieldEntry`, `RollupRow`, `Tense`, `TENSES`, `TextPiece`, `WhenValue` |

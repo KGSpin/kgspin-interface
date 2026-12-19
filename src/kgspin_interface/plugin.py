@@ -230,8 +230,25 @@ class DocumentPlugin(BasePlugin):
         ``context.document_metadata.mime_type`` or
         ``context.document_metadata.extras`` when they need to
         handle multiple input formats. Return the cleaned string;
-        downstream extraction consumes this value verbatim.
+        downstream extraction consumes this value verbatim. Raise
+        `PreprocessingError` when the document cannot be transformed
+        without corrupting it.
         """
+
+
+class PreprocessingError(Exception):
+    """A document plugin cannot transform a document without corrupting it.
+
+    ``DocumentPlugin.preprocess_document`` raises it instead of returning
+    damaged text. The engine then stops that document instead of passing
+    damaged text on. ``context`` holds optional structured detail for triage
+    (for example the plugin name and the parser stage); it is copied, and
+    ``{}`` when not given.
+    """
+
+    def __init__(self, message: str = "", *, context: dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.context: dict[str, Any] = dict(context) if context else {}
 
 
 class NormalizationPlugin(BasePlugin):

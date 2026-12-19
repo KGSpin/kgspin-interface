@@ -78,6 +78,14 @@ record without them reads and dumps as before.
   `fixture_fields_relationship` and `fixture_mentions_record`.
 - The master contract digest does not change.
 
+### PreprocessingError
+
+- New `PreprocessingError` beside the plugin contract (`kgspin_interface.plugin`, exported at the
+  top level). A document plugin raises it when it cannot transform a document without corrupting
+  it; the engine then stops that document instead of passing damaged text on. It takes a message
+  and an optional `context` dict (copied; `{}` when not given). It was in the separate
+  `kgspin-errors` package, which is retired; this package does not depend on it.
+
 ## 0.59.1
 
 Packaging only; no change to the contract (types, Protocols, version constants or hashing are those of 0.59.0).

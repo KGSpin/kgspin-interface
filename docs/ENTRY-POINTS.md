@@ -142,7 +142,7 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 
 ## SDK — `kgspin_interface.sdk`
 
-552 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
+553 names. Import them as `from kgspin_interface.sdk import NAME`; the older import paths stay valid. Grouped by the module that defines them.
 
 ### `kgspin_interface`
 
@@ -664,6 +664,7 @@ Run 'kgspin-interface-demo SUBCOMMAND --help' for a subcommand's reads/writes an
 - `FlowIdentity` — WHICH compiled artifact this extraction is running against.
 - `NormalizationPlugin` — HUB 2: Entity Normalization (refinement).
 - `PluginContext` — Extraction-time context passed into every plugin hook.
+- `PreprocessingError` — A document plugin cannot transform a document without corrupting it.
 - `SievePlugin` — HUB 4: Triple Sieve (precision filtering).
 - `SynthesisPlugin` — HUB 3: Entity Synthesis / Consolidation.
 

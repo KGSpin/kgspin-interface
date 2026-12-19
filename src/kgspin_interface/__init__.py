@@ -407,6 +407,7 @@ from kgspin_interface.plugin import (
     DocumentMetadata,
     FlowIdentity,
     PluginContext,
+    PreprocessingError,
     assert_plugin_contract,
 )
 from kgspin_interface.provenance import (
@@ -568,6 +569,7 @@ __all__ = [
     # plugin contract (V8 4-hub model)
     "BasePlugin",
     "FlowIdentity",
+    "PreprocessingError",
     "assert_plugin_contract",
     # the plugin-facing tunables contract, derived from the domain-bundle
     # dictionary of record
